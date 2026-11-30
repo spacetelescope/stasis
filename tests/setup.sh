@@ -14,9 +14,8 @@ fi
 
 if [[ -z "$PYTHON_VERSIONS" ]]; then
     PYTHON_VERSIONS=(
-        3.10
-        3.11
-        3.12
+        3.13
+        3.14
     )
 fi
 
@@ -32,7 +31,7 @@ popd() {
     command popd 1>/dev/null
 }
 
-WS_DEFAULT="ws/_"
+WS_DEFAULT="rt_workspace/_"
 setup_workspace() {
     if [ -z "$1" ]; then
         echo "setup_workspace requires a name argument" >&2
@@ -143,6 +142,7 @@ run_command() {
         (( STASIS_TEST_RESULT_PASS++ ))
     fi
     rm -f "$logfile"
+    return $code
 }
 
 run_summary() {
