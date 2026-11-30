@@ -114,13 +114,15 @@ TEST_UNIT(python_exec) {
 }
 
 TEST_UNIT(conda_setup_headless) {
-    globals.conda_packages = strlist_init();
-    globals.pip_packages = strlist_init();
-    strlist_append(&globals.conda_packages, "conda-build");
-    strlist_append(&globals.pip_packages, "pytest");
+    if (!strlist_contains(globals.conda_packages, "conda-build", NULL)) {
+        strlist_append(&globals.conda_packages, "conda-build");
+    }
+    if (!strlist_contains(globals.pip_packages, "pytest", NULL)) {
+        strlist_append(&globals.pip_packages, "pytest");
+    }
     struct CondaCapabilities cc;
     int capable = conda_capable(&cc, ctx.storage.conda_install_prefix);
-    if(capable != EXIT_SUCCESS) {
+    if (capable != EXIT_SUCCESS) {
         TEST_THROW_ERROR("conda capability check function should not fail");
     }
     TEST_ASSERT(conda_setup_headless(&cc) == 0, "headless configuration failed");
@@ -216,8 +218,8 @@ TEST_UNIT(delivery_gather_tool_versions) {
 }
 
 static int unit_setup(void) {
-    const char cwd[4096] = {0};
-    if (!getcwd(NULL, sizeof(cwd))) {
+    char cwd[4096] = {0};
+    if (!getcwd(cwd, sizeof(cwd))) {
         fprintf(stderr, "unable to determine current working directory\n");
         exit(1);
     }
