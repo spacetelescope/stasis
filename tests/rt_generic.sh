@@ -21,7 +21,7 @@ for py_version in "${PYTHON_VERSIONS[@]}"; do
 done
 
 check_output_add "(null)"
-run_command check_output_stasis_dir stasis/*/output; then
+run_command check_output_stasis_dir stasis/*/output
 check_output_reset
 
 # NOTE: indexer default output directory is "output"
