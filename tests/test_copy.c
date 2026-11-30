@@ -1,7 +1,6 @@
 #include "testing.h"
 
-
-void test_copy() {
+TEST_UNIT(copy) {
     struct testcase {
         const char *in_file;
         char *out_file;
@@ -24,21 +23,21 @@ void test_copy() {
         stasis_testing_write_ascii(test->in_file, mock_data);
         guard_free(mock_data);
 
-        STASIS_ASSERT(copy2(test->in_file, test->out_file, CT_OWNER | CT_PERM) == test->expect_return, "copy2 failed");
-        STASIS_ASSERT(stat(test->in_file, &st_a) == 0, "source stat failed");
-        STASIS_ASSERT(stat(test->in_file, &st_b) == 0, "destination stat failed");
-        STASIS_ASSERT(st_b.st_size == test->expect_size, "destination file is not the expected size");
-        STASIS_ASSERT(st_a.st_size == st_b.st_size, "source and destination files should be the same size");
-        STASIS_ASSERT(st_a.st_mode == st_b.st_mode, "source and destination files should have the same permissions");
-        STASIS_ASSERT(st_a.st_uid == st_b.st_uid, "source and destination should have the same UID");
+        TEST_ASSERT(copy2(test->in_file, test->out_file, CT_OWNER | CT_PERM) == test->expect_return, "copy2 failed");
+        TEST_ASSERT(stat(test->in_file, &st_a) == 0, "source stat failed");
+        TEST_ASSERT(stat(test->in_file, &st_b) == 0, "destination stat failed");
+        TEST_ASSERT(st_b.st_size == test->expect_size, "destination file is not the expected size");
+        TEST_ASSERT(st_a.st_size == st_b.st_size, "source and destination files should be the same size");
+        TEST_ASSERT(st_a.st_mode == st_b.st_mode, "source and destination files should have the same permissions");
+        TEST_ASSERT(st_a.st_uid == st_b.st_uid, "source and destination should have the same UID");
     }
+    TEST_RETURN
 }
 
-int main(int argc, char *argv[]) {
-    STASIS_TEST_BEGIN_MAIN();
-    STASIS_TEST_FUNC *tests[] = {
-        test_copy,
+TEST_SUITE(__FILE__) {
+    const unit_test tests[] = {
+        TEST_UNIT_REPR(copy),
     };
-    STASIS_TEST_RUN(tests);
-    STASIS_TEST_END_MAIN();
+    TEST_SUITE_RUN(tests);
+    TEST_SUITE_RETURN
 }

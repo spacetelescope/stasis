@@ -12,17 +12,19 @@ char *commands[] = {
         "sleep 6; /bin/echo hello world",
 };
 
-void test_mp_pool_init() {
-    STASIS_ASSERT((pool = mp_pool_init(NULL, "mplogs")) == NULL, "Pool should not be initialized with invalid ident");
-    STASIS_ASSERT((pool = mp_pool_init("mypool", NULL)) == NULL, "Pool should not be initialized with invalid logname");
-    STASIS_ASSERT((pool = mp_pool_init(NULL, NULL)) == NULL, "Pool should not be initialized with invalid arguments");
+TEST_UNIT(mp_pool_init) {
+    TEST_ASSERT((pool = mp_pool_init(NULL, "mplogs")) == NULL, "Pool should not be initialized with invalid ident");
+    TEST_ASSERT((pool = mp_pool_init("mypool", NULL)) == NULL, "Pool should not be initialized with invalid logname");
+    TEST_ASSERT((pool = mp_pool_init(NULL, NULL)) == NULL, "Pool should not be initialized with invalid arguments");
     pool = NULL;
-    STASIS_ASSERT((pool = mp_pool_init("mypool", "mplogs")) != NULL, "Pool initialization failed");
-    STASIS_ASSERT_FATAL(pool != NULL, "Should not be NULL");
-    STASIS_ASSERT(pool->num_alloc == MP_POOL_TASK_MAX, "Wrong number of default records");
-    STASIS_ASSERT(pool->num_used == 0, "Wrong number of used records");
-    STASIS_ASSERT(strcmp(pool->log_root, "mplogs") == 0, "Wrong log root directory");
-    STASIS_ASSERT(strcmp(pool->ident, "mypool") == 0, "Wrong identity");
+    TEST_ASSERT((pool = mp_pool_init("mypool", "mplogs")) != NULL, "Pool initialization failed");
+    if (!pool) {
+        TEST_THROW_ERROR("Should not be NULL");
+    }
+    TEST_ASSERT(pool->num_alloc == MP_POOL_TASK_MAX, "Wrong number of default records");
+    TEST_ASSERT(pool->num_used == 0, "Wrong number of used records");
+    TEST_ASSERT(strcmp(pool->log_root, "mplogs") == 0, "Wrong log root directory");
+    TEST_ASSERT(strcmp(pool->ident, "mypool") == 0, "Wrong identity");
 
     int data_bad_total = 0;
     for (size_t i = 0; i < pool->num_alloc; i++) {
@@ -53,11 +55,12 @@ void test_mp_pool_init() {
             data_bad_total++;
         }
     }
-    STASIS_ASSERT(data_bad_total == 0, "Task array is not pristine");
+    TEST_ASSERT(data_bad_total == 0, "Task array is not pristine");
     mp_pool_free(&pool);
+    TEST_RETURN
 }
 
-void test_mp_task() {
+TEST_UNIT(mp_task) {
     pool = mp_pool_init("mypool", "mplogs");
 
     if (pool) {
@@ -66,32 +69,37 @@ void test_mp_task() {
             struct MultiProcessingTask *task;
             char task_name[100] = {0};
             snprintf(task_name, sizeof(task_name), "mytask%zu", i);
-            STASIS_ASSERT_FATAL((task = mp_pool_task(pool, task_name, NULL, commands[i])) != NULL, "Task should not be NULL");
-            STASIS_ASSERT(task->pid == 0, "PID should't be non-zero at this point");
-            STASIS_ASSERT(task->parent_pid == 0, "Parent PID shouldn't be non-zero at this point");
-            STASIS_ASSERT(task->done == 0, "Cannot be done yet");
-            STASIS_ASSERT(task->status == -1, "Status should be -1 (not started yet)");
-            STASIS_ASSERT(strcmp(task->ident, task_name) == 0, "Wrong task identity");
-            STASIS_ASSERT(strstr(task->log_file, pool->log_root) != NULL, "Log file path must be in log_root");
+            if (!((task = mp_pool_task(pool, task_name, NULL, commands[i])))) {
+                TEST_THROW_ERROR("Task should not be NULL");
+            }
+            TEST_ASSERT(task->pid == 0, "PID should't be non-zero at this point");
+            TEST_ASSERT(task->parent_pid == 0, "Parent PID shouldn't be non-zero at this point");
+            TEST_ASSERT(task->done == 0, "Cannot be done yet");
+            TEST_ASSERT(task->status == -1, "Status should be -1 (not started yet)");
+            TEST_ASSERT(strcmp(task->ident, task_name) == 0, "Wrong task identity");
+            TEST_ASSERT(strstr(task->log_file, pool->log_root) != NULL, "Log file path must be in log_root");
         }
     }
+    TEST_RETURN
 }
 
-void test_mp_pool_join() {
-    STASIS_ASSERT(mp_pool_join(pool, get_cpu_count(), 0) == 0, "Pool tasks should have not have failed");
+TEST_UNIT(mp_pool_join) {
+    TEST_ASSERT(mp_pool_join(pool, get_cpu_count(), 0) == 0, "Pool tasks should have not have failed");
     for (size_t i = 0; i < pool->num_used; i++) {
         struct MultiProcessingTask *task = &pool->task[i];
-        STASIS_ASSERT(task->done, "Task should be marked as unused");
-        STASIS_ASSERT(task->status == 0, "Task status should be zero (success)");
+        TEST_ASSERT(task->done, "Task should be marked as unused");
+        TEST_ASSERT(task->status == 0, "Task status should be zero (success)");
     }
+    TEST_RETURN
 }
 
-void test_mp_pool_free() {
+TEST_UNIT(mp_pool_free) {
     mp_pool_free(&pool);
-    STASIS_ASSERT(pool == NULL, "Should be NULL");
+    TEST_ASSERT(pool == NULL, "Should be NULL");
+    TEST_RETURN
 }
 
-void test_mp_pool_workflow() {
+TEST_UNIT(mp_pool_workflow) {
     struct testcase {
         const char *input_cmd;
         int input_join_flags;
@@ -109,18 +117,19 @@ void test_mp_pool_workflow() {
         struct testcase *test = &tc[i];
         struct MultiProcessingPool *p;
         struct MultiProcessingTask *task;
-        STASIS_ASSERT((p = mp_pool_init("workflow", "mplogs")) != NULL, "Failed to initialize pool");
-        STASIS_ASSERT((task = mp_pool_task(p, "task", NULL, (char *) test->input_cmd)) != NULL, "Failed to queue task");
-        STASIS_ASSERT(mp_pool_join(p, get_cpu_count(), test->input_join_flags) == test->expected_result, "Unexpected result");
-        STASIS_ASSERT(task->status == test->expected_status, "Unexpected status");
-        STASIS_ASSERT(task->signaled_by == test->expected_signal, "Unexpected signal");
-        STASIS_ASSERT(task->done, "Unexpected state. Should be marked done.");
+        TEST_ASSERT((p = mp_pool_init("workflow", "mplogs")) != NULL, "Failed to initialize pool");
+        TEST_ASSERT((task = mp_pool_task(p, "task", NULL, (char *) test->input_cmd)) != NULL, "Failed to queue task");
+        TEST_ASSERT(mp_pool_join(p, get_cpu_count(), test->input_join_flags) == test->expected_result, "Unexpected result");
+        TEST_ASSERT(task->status == test->expected_status, "Unexpected status");
+        TEST_ASSERT(task->signaled_by == test->expected_signal, "Unexpected signal");
+        TEST_ASSERT(task->done, "Unexpected state. Should be marked done.");
         mp_pool_show_summary(p);
         mp_pool_free(&p);
     }
+    TEST_RETURN
 }
 
-void test_mp_fail_fast() {
+TEST_UNIT(mp_fail_fast) {
     char *commands_ff[128] = {
         "sleep 3; true",
         "sleep 5; false",
@@ -134,15 +143,15 @@ void test_mp_fail_fast() {
     }
 
     struct MultiProcessingPool *p;
-    STASIS_ASSERT((p = mp_pool_init("failfast", "failfastlogs")) != NULL, "Failed to initialize pool");
+    TEST_ASSERT((p = mp_pool_init("failfast", "failfastlogs")) != NULL, "Failed to initialize pool");
     for (size_t i = 0; i < sizeof(commands_ff) / sizeof(*commands_ff); i++) {
         char *command = commands_ff[i];
         char taskname[100] = {0};
         snprintf(taskname, sizeof(taskname), "task_%03zu", i);
-        STASIS_ASSERT(mp_pool_task(p, taskname, NULL, (char *) command) != NULL, "Failed to queue task");
+        TEST_ASSERT(mp_pool_task(p, taskname, NULL, (char *) command) != NULL, "Failed to queue task");
     }
 
-    STASIS_ASSERT(mp_pool_join(p, get_cpu_count(), MP_POOL_FAIL_FAST) < 0, "Unexpected result");
+    TEST_ASSERT(mp_pool_join(p, get_cpu_count(), MP_POOL_FAIL_FAST) < 0, "Unexpected result");
 
     struct result {
         int total_signaled;
@@ -157,22 +166,31 @@ void test_mp_fail_fast() {
     };
     for (size_t i = 0; i < p->num_used; i++) {
         struct MultiProcessingTask *task = &p->task[i];
-        if (task->signaled_by) result.total_signaled++;
-        if (task->status > 0) result.total_status_fail++;
-        if (task->status == 0) result.total_status_success++;
-        if (task->done == 1 && task->done) result.total_unused++;
+        if (task->signaled_by) {
+            result.total_signaled++;
+        }
+        if (task->status > 0) {
+            result.total_status_fail++;
+        }
+        if (task->status == 0) {
+            result.total_status_success++;
+        }
+        if (task->done == 1 && task->done) {
+            result.total_unused++;
+        }
     }
-    STASIS_TEST_MSG("\ntotal_status_fail = %d\ntotal_status_success = %d\ntotal_signaled = %d\ntotal_unused = %d",
+    TEST_MSG(stdout, NULL, NULL, "\ntotal_status_fail = %d\ntotal_status_success = %d\ntotal_signaled = %d\ntotal_unused = %d",
             result.total_status_fail, result.total_status_success, result.total_signaled, result.total_unused);
-    STASIS_ASSERT(result.total_status_fail, "Should have failures");
-    STASIS_ASSERT(result.total_status_success, "Should have successes");
-    STASIS_ASSERT(result.total_signaled, "Should have signaled PIDs");
-    STASIS_ASSERT(result.total_unused, "Should have tasks marked done.");
+    TEST_ASSERT(result.total_status_fail, "Should have failures");
+    TEST_ASSERT(result.total_status_success, "Should have successes");
+    TEST_ASSERT(result.total_signaled, "Should have signaled PIDs");
+    TEST_ASSERT(result.total_unused, "Should have tasks marked done.");
     mp_pool_show_summary(p);
     mp_pool_free(&p);
+    TEST_RETURN
 }
 
-static void test_mp_timeout() {
+TEST_UNIT(mp_timeout) {
     struct MultiProcessingPool *p = NULL;
     p = mp_pool_init("timeout", "timeoutlogs");
     p->status_interval = 1;
@@ -180,12 +198,13 @@ static void test_mp_timeout() {
     int timeout = 3;
     task->timeout = timeout;
     mp_pool_join(p, 1, 0);
-    STASIS_ASSERT(fabs(task->time_data.duration) >= timeout && task->time_data.duration < (double) timeout + 1, "Timeout occurred out of desired range");
+    TEST_ASSERT(fabs(task->time_data.duration) >= timeout && task->time_data.duration < (double) timeout + 1, "Timeout occurred out of desired range");
     mp_pool_show_summary(p);
     mp_pool_free(&p);
+    TEST_RETURN
 }
 
-static void test_mp_seconds_to_human_readable() {
+TEST_UNIT(mp_seconds_to_human_readable) {
     const struct testcase {
         int seconds;
         const char *expected;
@@ -204,9 +223,9 @@ static void test_mp_seconds_to_human_readable() {
     for (size_t i = 0; i < sizeof(tc) / sizeof(tc[0]); i++) {
         char result[255] = {0};
         seconds_to_human_readable(tc[i].seconds, result, sizeof(result));
-        STASIS_TEST_MSG("seconds=%d, expected: %s, got: %s", tc[i].seconds, tc[i].expected, result);
-        STASIS_ASSERT(strcmp(result, tc[i].expected) == 0, "bad output");
+        TEST_ASSERT(strcmp(result, tc[i].expected) == 0, "bad output... seconds=%d, expected: %s, got: %s", tc[i].seconds, tc[i].expected, result);
     }
+    TEST_RETURN
 }
 
 pthread_mutex_t mutex = PTHREAD_MUTEX_INITIALIZER;
@@ -225,38 +244,38 @@ static void *pool_container(void *data) {
     return NULL;
 }
 
-void test_mp_stop_continue() {
+TEST_UNIT(mp_stop_continue) {
     struct MultiProcessingPool *p = NULL;
-    STASIS_ASSERT((p = mp_pool_init("stopcontinue", "stopcontinuelogs")) != NULL, "Failed to initialize pool");
+    TEST_ASSERT((p = mp_pool_init("stopcontinue", "stopcontinuelogs")) != NULL, "Failed to initialize pool");
     pthread_t th;
     pthread_create(&th, NULL, pool_container, &p);
     sleep(2);
     if (p->task[0].done != true) {
-        STASIS_ASSERT(kill(p->task[0].pid, SIGSTOP) == 0, "SIGSTOP failed");
+        TEST_ASSERT(kill(p->task[0].pid, SIGSTOP) == 0, "SIGSTOP failed");
         sleep(2);
-        STASIS_ASSERT(kill(p->task[0].pid, SIGCONT) == 0, "SIGCONT failed");
+        TEST_ASSERT(kill(p->task[0].pid, SIGCONT) == 0, "SIGCONT failed");
     } else {
-        STASIS_ASSERT(false, "Task was marked as unused when it shouldn't have been");
+        TEST_THROW_FAIL("Task was marked as unused when it shouldn't have been");
     }
     pthread_join(th, NULL);
+    TEST_RETURN
 }
 
-int main(int argc, char *argv[]) {
-    STASIS_TEST_BEGIN_MAIN();
-    STASIS_TEST_FUNC *tests[] = {
-        test_mp_pool_init,
-        test_mp_task,
-        test_mp_pool_join,
-        test_mp_pool_free,
-        test_mp_pool_workflow,
-        test_mp_fail_fast,
-        test_mp_timeout,
-        test_mp_seconds_to_human_readable,
-        test_mp_stop_continue
+TEST_SUITE(__FILE__) {
+    const unit_test tests[] = {
+        TEST_UNIT_REPR(mp_pool_init),
+        TEST_UNIT_REPR(mp_task),
+        TEST_UNIT_REPR(mp_pool_join),
+        TEST_UNIT_REPR(mp_pool_free),
+        TEST_UNIT_REPR(mp_pool_workflow),
+        TEST_UNIT_REPR(mp_fail_fast),
+        TEST_UNIT_REPR(mp_timeout),
+        TEST_UNIT_REPR(mp_seconds_to_human_readable),
+        TEST_UNIT_REPR(mp_stop_continue),
     };
 
     globals.task_timeout = 60;
 
-    STASIS_TEST_RUN(tests);
-    STASIS_TEST_END_MAIN();
+    TEST_SUITE_RUN(tests);
+    TEST_SUITE_RETURN
 }

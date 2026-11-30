@@ -138,14 +138,14 @@ struct TestCase_version_compare test_cases_version_compare[] = {
     {"a", "@", "b", -1},
 };
 
-void run_cases_version_compare(void) {
+TEST_UNIT(run_cases_version_compare) {
     const size_t size = sizeof(test_cases_version_compare) / sizeof(test_cases_version_compare[0]);
     for (size_t i = 0; i < size; i++) {
         int result = 0;
         const struct TestCase_version_compare *test = &test_cases_version_compare[i];
         const int op = version_parse_operator(test->op);
         result = version_compare(op, test->a, test->b);
-        STASIS_ASSERT(test->expected == result, "unexpected result");
+        TEST_ASSERT(test->expected == result, "unexpected result");
 
         fprintf(stderr, "'%s' '%s' '%s' is %s (%d)\n",
             test->a ? test->a : "NULL",
@@ -159,14 +159,13 @@ void run_cases_version_compare(void) {
             puts("");
         }
     }
+    TEST_RETURN
 }
 
-int main(void) {
-    STASIS_TEST_BEGIN_MAIN();
-    STASIS_TEST_FUNC *tests[] = {
-        run_cases_version_compare,
+TEST_SUITE(__FILE__) {
+    const unit_test tests[] = {
+        TEST_UNIT_REPR(run_cases_version_compare),
     };
-    STASIS_TEST_RUN(tests);
-
-    STASIS_TEST_END_MAIN();
+    TEST_SUITE_RUN(tests);
+    TEST_SUITE_RETURN
 }

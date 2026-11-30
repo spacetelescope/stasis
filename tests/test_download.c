@@ -1,7 +1,7 @@
 #include "testing.h"
 #include "download.h"
 
-void test_download() {
+TEST_UNIT(download) {
     enum MATCH_STYLE {
         match_begins=0,
         match_contains,
@@ -25,39 +25,39 @@ void test_download() {
         char *errmsg_p = errmsg;
         long http_code = download((char *) tc[i].url, filename, &errmsg_p);
         if (tc[i].errmsg) {
-            STASIS_ASSERT(strlen(errmsg_p), "an error should have been thrown by curl, but wasn't");
+            TEST_ASSERT(strlen(errmsg_p), "an error should have been thrown by curl, but wasn't");
             fflush(stderr);
             SYSERROR("curl error message: %s", errmsg_p);
         } else {
-            STASIS_ASSERT(!strlen(errmsg_p), "unexpected error thrown by curl");
+            TEST_ASSERT(!strlen(errmsg_p), "unexpected error thrown by curl");
         }
-        STASIS_ASSERT(http_code == tc[i].http_code, "expecting non-error HTTP code");
+        TEST_ASSERT(http_code == tc[i].http_code, "expecting non-error HTTP code");
 
         char *data = stasis_testing_read_ascii(filename);
         if (http_code >= 0) {
-            STASIS_ASSERT(data != NULL, "data should not be null");
+            TEST_ASSERT(data != NULL, "data should not be null");
             printf("FILE: %s\nLOCAL: '%s'\nREMOTE: '%s'\n", tc[i].url, data, tc[i].data);
             if (tc[i].style == match_begins) {
-                STASIS_ASSERT(strncmp(data, tc[i].data, strlen(tc[i].data)) == 0, "data file does not begin with the expected contents");
+                TEST_ASSERT(strncmp(data, tc[i].data, strlen(tc[i].data)) == 0, "data file does not begin with the expected contents");
             } else if (tc[i].style == match_contains) {
-                STASIS_ASSERT(strstr(data, tc[i].data) != NULL, "data file does not contain the expected contents");
+                TEST_ASSERT(strstr(data, tc[i].data) != NULL, "data file does not contain the expected contents");
             } else {
-                STASIS_ASSERT(false, "Unrecognized matching mode");
+                TEST_ASSERT(false, "Unrecognized matching mode");
             }
         } else {
-            STASIS_ASSERT(http_code == -1, "http_code should be -1 on fatal curl error");
-            STASIS_ASSERT(data == NULL, "data should be NULL on fatal curl error");
+            TEST_ASSERT(http_code == -1, "http_code should be -1 on fatal curl error");
+            TEST_ASSERT(data == NULL, "data should be NULL on fatal curl error");
         }
         guard_free(data);
         remove(filename);
     }
+    TEST_RETURN
 }
 
-int main(int argc, char *argv[]) {
-    STASIS_TEST_BEGIN_MAIN();
-    STASIS_TEST_FUNC *tests[] = {
-            test_download,
+TEST_SUITE(__FILE__) {
+    const unit_test tests[] = {
+        TEST_UNIT_REPR(download),
     };
-    STASIS_TEST_RUN(tests);
-    STASIS_TEST_END_MAIN();
+    TEST_SUITE_RUN(tests);
+    TEST_SUITE_RETURN
 }

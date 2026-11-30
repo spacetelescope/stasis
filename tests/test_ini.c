@@ -1,29 +1,31 @@
 #include "testing.h"
 #include "ini.h"
 
-void test_ini_open_empty() {
+TEST_UNIT(ini_open_empty) {
     struct INIFILE *ini;
     ini = ini_open("/dev/null");
-    STASIS_ASSERT(ini->section_count == 1, "should have at least one section pre-allocated");
-    STASIS_ASSERT(ini->section != NULL, "default section not present");
+    TEST_ASSERT(ini->section_count == 1, "should have at least one section pre-allocated");
+    TEST_ASSERT(ini->section != NULL, "default section not present");
     ini_free(&ini);
-    STASIS_ASSERT(ini == NULL, "ini_free did not set pointer argument to NULL");
+    TEST_ASSERT(ini == NULL, "ini_free did not set pointer argument to NULL");
+    TEST_RETURN
 }
 
-void test_ini_open() {
+TEST_UNIT(ini_open) {
     const char *filename = "ini_open.ini";
     const char *data = "[default]\na=1\nb=2\nc=3\n[section name]test=true\n";
     struct INIFILE *ini;
     stasis_testing_write_ascii(filename, data);
     ini = ini_open(filename);
-    STASIS_ASSERT(ini->section_count == 2, "should have two sections");
-    STASIS_ASSERT(ini->section != NULL, "sections are not allocated");
+    TEST_ASSERT(ini->section_count == 2, "should have two sections");
+    TEST_ASSERT(ini->section != NULL, "sections are not allocated");
     ini_free(&ini);
-    STASIS_ASSERT(ini == NULL, "ini_free did not set pointer argument to NULL");
+    TEST_ASSERT(ini == NULL, "ini_free did not set pointer argument to NULL");
     remove(filename);
+    TEST_RETURN
 }
 
-void test_ini_section_search() {
+TEST_UNIT(ini_section_search) {
     const char *filename = "ini_open.ini";
     const char *data = "[default]\na=1\nb=2\nc=3\n[section name here]\ntest=true\n";
     struct INIFILE *ini;
@@ -33,28 +35,29 @@ void test_ini_section_search() {
 
     ini = ini_open(filename);
     section = ini_section_search(&ini, INI_SEARCH_BEGINS, "section");
-    STASIS_ASSERT(section->data_count == 1, "should have one data variable");
-    STASIS_ASSERT(strcmp(section->data[0]->key, "test") == 0, "should have one data variable named 'test'");
-    STASIS_ASSERT(strcmp(section->data[0]->value, "true") == 0, "'test' should be equal to 'true'");
-    STASIS_ASSERT(strcmp(section->key, "section name here") == 0, "defined section not found");
+    TEST_ASSERT(section->data_count == 1, "should have one data variable");
+    TEST_ASSERT(strcmp(section->data[0]->key, "test") == 0, "should have one data variable named 'test'");
+    TEST_ASSERT(strcmp(section->data[0]->value, "true") == 0, "'test' should be equal to 'true'");
+    TEST_ASSERT(strcmp(section->key, "section name here") == 0, "defined section not found");
     section = ini_section_search(&ini, INI_SEARCH_SUBSTR, "name");
-    STASIS_ASSERT(strcmp(section->data[0]->key, "test") == 0, "should have one data variable named 'test'");
-    STASIS_ASSERT(strcmp(section->data[0]->value, "true") == 0, "'test' should be equal to 'true'");
-    STASIS_ASSERT(strcmp(section->key, "section name here") == 0, "defined section not found");
+    TEST_ASSERT(strcmp(section->data[0]->key, "test") == 0, "should have one data variable named 'test'");
+    TEST_ASSERT(strcmp(section->data[0]->value, "true") == 0, "'test' should be equal to 'true'");
+    TEST_ASSERT(strcmp(section->key, "section name here") == 0, "defined section not found");
     section = ini_section_search(&ini, INI_SEARCH_EXACT, "section name here");
-    STASIS_ASSERT(strcmp(section->data[0]->key, "test") == 0, "should have one data variable named 'test'");
-    STASIS_ASSERT(strcmp(section->data[0]->value, "true") == 0, "'test' should be equal to 'true'");
-    STASIS_ASSERT(strcmp(section->key, "section name here") == 0, "defined section not found");
+    TEST_ASSERT(strcmp(section->data[0]->key, "test") == 0, "should have one data variable named 'test'");
+    TEST_ASSERT(strcmp(section->data[0]->value, "true") == 0, "'test' should be equal to 'true'");
+    TEST_ASSERT(strcmp(section->key, "section name here") == 0, "defined section not found");
 
     section = ini_section_search(&ini, INI_SEARCH_BEGINS, "bogus");
-    STASIS_ASSERT(section == NULL, "bogus section search returned non-NULL");
+    TEST_ASSERT(section == NULL, "bogus section search returned non-NULL");
     section = ini_section_search(&ini, INI_SEARCH_BEGINS, NULL);
-    STASIS_ASSERT(section == NULL, "NULL argument returned non-NULL");
+    TEST_ASSERT(section == NULL, "NULL argument returned non-NULL");
     ini_free(&ini);
     remove(filename);
+    TEST_RETURN
 }
 
-void test_ini_has_key() {
+TEST_UNIT(ini_has_key) {
     const char *filename = "ini_open.ini";
     const char *data = "[default]\na=1\nb=2\nc=3\n[section name here]\ntest=true\n";
     struct INIFILE *ini;
@@ -62,17 +65,18 @@ void test_ini_has_key() {
     stasis_testing_write_ascii(filename, data);
 
     ini = ini_open(filename);
-    STASIS_ASSERT(ini_has_key(ini, "default", "a") == true, "'default:a' key should exist");
-    STASIS_ASSERT(ini_has_key(NULL, "default", NULL) == false, "NULL ini object should return false");
-    STASIS_ASSERT(ini_has_key(ini, "default", NULL) == false, "NULL key should return false");
-    STASIS_ASSERT(ini_has_key(ini, NULL, "a") == false, "NULL section should return false");
-    STASIS_ASSERT(ini_has_key(ini, "default", "noname") == false, "'default:noname' key should not exist");
-    STASIS_ASSERT(ini_has_key(ini, "doesnotexist", "name") == false, "'doesnotexist:name' key should not exist");
+    TEST_ASSERT(ini_has_key(ini, "default", "a") == true, "'default:a' key should exist");
+    TEST_ASSERT(ini_has_key(NULL, "default", NULL) == false, "NULL ini object should return false");
+    TEST_ASSERT(ini_has_key(ini, "default", NULL) == false, "NULL key should return false");
+    TEST_ASSERT(ini_has_key(ini, NULL, "a") == false, "NULL section should return false");
+    TEST_ASSERT(ini_has_key(ini, "default", "noname") == false, "'default:noname' key should not exist");
+    TEST_ASSERT(ini_has_key(ini, "doesnotexist", "name") == false, "'doesnotexist:name' key should not exist");
     ini_free(&ini);
     remove(filename);
+    TEST_RETURN
 }
 
-void test_ini_setval_getval() {
+TEST_UNIT(ini_setval_getval) {
     int render_mode = INI_READ_RENDER;
     const char *filename = "ini_open.ini";
     const char *data = "[default]\na=1\nb=2\nc=3\n[section name here]\ntest=true\n";
@@ -83,23 +87,24 @@ void test_ini_setval_getval() {
 
     ini = ini_open(filename);
     union INIVal val;
-    STASIS_ASSERT(ini_setval(&ini, INI_SETVAL_REPLACE, "default", "a", "changed") == 0, "failed to set value");
-    STASIS_ASSERT(ini_getval(ini, "default", "a", INIVAL_TYPE_STR, render_mode, &val, &tpl) == 0, "failed to get value");
-    STASIS_ASSERT(strcmp(val.as_char_p, "a") != 0, "unexpected value loaded from modified variable");
-    STASIS_ASSERT(strcmp(val.as_char_p, "changed") == 0, "unexpected value loaded from modified variable");
+    TEST_ASSERT(ini_setval(&ini, INI_SETVAL_REPLACE, "default", "a", "changed") == 0, "failed to set value");
+    TEST_ASSERT(ini_getval(ini, "default", "a", INIVAL_TYPE_STR, render_mode, &val, &tpl) == 0, "failed to get value");
+    TEST_ASSERT(strcmp(val.as_char_p, "a") != 0, "unexpected value loaded from modified variable");
+    TEST_ASSERT(strcmp(val.as_char_p, "changed") == 0, "unexpected value loaded from modified variable");
     guard_free(val.as_char_p);
 
-    STASIS_ASSERT(ini_setval(&ini, INI_SETVAL_APPEND, "default", "a", " twice") == 0, "failed to set value");
-    STASIS_ASSERT(ini_getval(ini, "default", "a", INIVAL_TYPE_STR, render_mode, &val, &tpl) == 0, "failed to get value");
-    STASIS_ASSERT(strcmp(val.as_char_p, "changed") != 0, "unexpected value loaded from modified variable");
-    STASIS_ASSERT(strcmp(val.as_char_p, "changed twice") == 0, "unexpected value loaded from modified variable");
+    TEST_ASSERT(ini_setval(&ini, INI_SETVAL_APPEND, "default", "a", " twice") == 0, "failed to set value");
+    TEST_ASSERT(ini_getval(ini, "default", "a", INIVAL_TYPE_STR, render_mode, &val, &tpl) == 0, "failed to get value");
+    TEST_ASSERT(strcmp(val.as_char_p, "changed") != 0, "unexpected value loaded from modified variable");
+    TEST_ASSERT(strcmp(val.as_char_p, "changed twice") == 0, "unexpected value loaded from modified variable");
     guard_free(val.as_char_p);
     ini_free(&ini);
     tpl_free(&tpl);
     remove(filename);
+    TEST_RETURN
 }
 
-void test_ini_getval_wrappers() {
+TEST_UNIT(ini_getval_wrappers) {
     int render_mode = INI_READ_RENDER;
     const char *filename = "ini_open.ini";
     const char *data = "[default]\n"
@@ -133,100 +138,105 @@ void test_ini_getval_wrappers() {
 
     stasis_testing_write_ascii(filename, data);
     ini = ini_open(filename);
-    STASIS_ASSERT_FATAL(ini != NULL, "could not open test data");
+    if (!ini) {
+        TEST_THROW_ERROR("could not open test data");
+    }
 
-    STASIS_ASSERT(ini_getval_char(ini, "default", "char_01a", render_mode, &err, &tpl) == -1, "returned unexpected value");
-    STASIS_ASSERT(err == 0, "failed to convert type: char");
-    STASIS_ASSERT(ini_getval_char(ini, "default", "char_01b", render_mode, &err, &tpl) == 127, "returned unexpected value");
-    STASIS_ASSERT(err == 0, "failed to convert type: char");
+    TEST_ASSERT(ini_getval_char(ini, "default", "char_01a", render_mode, &err, &tpl) == -1, "returned unexpected value");
+    TEST_ASSERT(err == 0, "failed to convert type: char");
+    TEST_ASSERT(ini_getval_char(ini, "default", "char_01b", render_mode, &err, &tpl) == 127, "returned unexpected value");
+    TEST_ASSERT(err == 0, "failed to convert type: char");
 
-    STASIS_ASSERT(ini_getval_uchar(ini, "default", "uchar_01a", render_mode, &err, &tpl) == 0, "returned unexpected value");
-    STASIS_ASSERT(err == 0, "failed to convert type: uchar");
-    STASIS_ASSERT(ini_getval_uchar(ini, "default", "uchar_01b", render_mode, &err, &tpl) == 255, "returned unexpected value");
-    STASIS_ASSERT(err == 0, "failed to convert type: uchar");
+    TEST_ASSERT(ini_getval_uchar(ini, "default", "uchar_01a", render_mode, &err, &tpl) == 0, "returned unexpected value");
+    TEST_ASSERT(err == 0, "failed to convert type: uchar");
+    TEST_ASSERT(ini_getval_uchar(ini, "default", "uchar_01b", render_mode, &err, &tpl) == 255, "returned unexpected value");
+    TEST_ASSERT(err == 0, "failed to convert type: uchar");
 
-    STASIS_ASSERT(ini_getval_short(ini, "default", "short_01a", render_mode, &err, &tpl) == -1, "returned unexpected value");
-    STASIS_ASSERT(err == 0, "failed to convert type: short");
-    STASIS_ASSERT(ini_getval_short(ini, "default", "short_01b", render_mode, &err, &tpl) == 1, "returned unexpected value");
-    STASIS_ASSERT(err == 0, "failed to convert type: short");
+    TEST_ASSERT(ini_getval_short(ini, "default", "short_01a", render_mode, &err, &tpl) == -1, "returned unexpected value");
+    TEST_ASSERT(err == 0, "failed to convert type: short");
+    TEST_ASSERT(ini_getval_short(ini, "default", "short_01b", render_mode, &err, &tpl) == 1, "returned unexpected value");
+    TEST_ASSERT(err == 0, "failed to convert type: short");
 
-    STASIS_ASSERT(ini_getval_ushort(ini, "default", "ushort_01a", render_mode, &err, &tpl) == 0, "returned unexpected value");
-    STASIS_ASSERT(err == 0, "failed to convert type: ushort");
-    STASIS_ASSERT(ini_getval_ushort(ini, "default", "ushort_01b", render_mode, &err, &tpl) == 1, "returned unexpected value");
-    STASIS_ASSERT(err == 0, "failed to convert type: ushort");
+    TEST_ASSERT(ini_getval_ushort(ini, "default", "ushort_01a", render_mode, &err, &tpl) == 0, "returned unexpected value");
+    TEST_ASSERT(err == 0, "failed to convert type: ushort");
+    TEST_ASSERT(ini_getval_ushort(ini, "default", "ushort_01b", render_mode, &err, &tpl) == 1, "returned unexpected value");
+    TEST_ASSERT(err == 0, "failed to convert type: ushort");
 
-    STASIS_ASSERT(ini_getval_int(ini, "default", "int_01a", render_mode, &err,&tpl) == -1, "returned unexpected value");
-    STASIS_ASSERT(err == 0, "failed to convert type: int");
-    STASIS_ASSERT(ini_getval_int(ini, "default", "int_01b", render_mode, &err,&tpl) == 1, "returned unexpected value");
-    STASIS_ASSERT(err == 0, "failed to convert type: int");
+    TEST_ASSERT(ini_getval_int(ini, "default", "int_01a", render_mode, &err,&tpl) == -1, "returned unexpected value");
+    TEST_ASSERT(err == 0, "failed to convert type: int");
+    TEST_ASSERT(ini_getval_int(ini, "default", "int_01b", render_mode, &err,&tpl) == 1, "returned unexpected value");
+    TEST_ASSERT(err == 0, "failed to convert type: int");
 
-    STASIS_ASSERT(ini_getval_uint(ini, "default", "uint_01a", render_mode, &err,&tpl) == 0, "returned unexpected value");
-    STASIS_ASSERT(err == 0, "failed to convert type: uint");
-    STASIS_ASSERT(ini_getval_uint(ini, "default", "uint_01b", render_mode, &err,&tpl) == 1, "returned unexpected value");
-    STASIS_ASSERT(err == 0, "failed to convert type: uint");
+    TEST_ASSERT(ini_getval_uint(ini, "default", "uint_01a", render_mode, &err,&tpl) == 0, "returned unexpected value");
+    TEST_ASSERT(err == 0, "failed to convert type: uint");
+    TEST_ASSERT(ini_getval_uint(ini, "default", "uint_01b", render_mode, &err,&tpl) == 1, "returned unexpected value");
+    TEST_ASSERT(err == 0, "failed to convert type: uint");
 
-    STASIS_ASSERT(ini_getval_long(ini, "default", "long_01a", render_mode, &err,&tpl) == -1, "returned unexpected value");
-    STASIS_ASSERT(err == 0, "failed to convert type: long");
-    STASIS_ASSERT(ini_getval_long(ini, "default", "long_01b", render_mode, &err,&tpl) == 1, "returned unexpected value");
-    STASIS_ASSERT(err == 0, "failed to convert type: long");
+    TEST_ASSERT(ini_getval_long(ini, "default", "long_01a", render_mode, &err,&tpl) == -1, "returned unexpected value");
+    TEST_ASSERT(err == 0, "failed to convert type: long");
+    TEST_ASSERT(ini_getval_long(ini, "default", "long_01b", render_mode, &err,&tpl) == 1, "returned unexpected value");
+    TEST_ASSERT(err == 0, "failed to convert type: long");
 
-    STASIS_ASSERT(ini_getval_ulong(ini, "default", "ulong_01a", render_mode, &err,&tpl) == 0, "returned unexpected value");
-    STASIS_ASSERT(err == 0, "failed to convert type: ulong");
-    STASIS_ASSERT(ini_getval_ulong(ini, "default", "ulong_01b", render_mode, &err,&tpl) == 1, "returned unexpected value");
-    STASIS_ASSERT(err == 0, "failed to convert type: ulong");
+    TEST_ASSERT(ini_getval_ulong(ini, "default", "ulong_01a", render_mode, &err,&tpl) == 0, "returned unexpected value");
+    TEST_ASSERT(err == 0, "failed to convert type: ulong");
+    TEST_ASSERT(ini_getval_ulong(ini, "default", "ulong_01b", render_mode, &err,&tpl) == 1, "returned unexpected value");
+    TEST_ASSERT(err == 0, "failed to convert type: ulong");
 
-    STASIS_ASSERT(ini_getval_llong(ini, "default", "llong_01a", render_mode, &err, &tpl) == -1, "returned unexpected value");
-    STASIS_ASSERT(err == 0, "failed to convert type: llong");
-    STASIS_ASSERT(ini_getval_llong(ini, "default", "llong_01b", render_mode, &err, &tpl) == 1, "returned unexpected value");
-    STASIS_ASSERT(err == 0, "failed to convert type: llong");
+    TEST_ASSERT(ini_getval_llong(ini, "default", "llong_01a", render_mode, &err, &tpl) == -1, "returned unexpected value");
+    TEST_ASSERT(err == 0, "failed to convert type: llong");
+    TEST_ASSERT(ini_getval_llong(ini, "default", "llong_01b", render_mode, &err, &tpl) == 1, "returned unexpected value");
+    TEST_ASSERT(err == 0, "failed to convert type: llong");
 
-    STASIS_ASSERT(ini_getval_ullong(ini, "default", "ullong_01a", render_mode, &err, &tpl) == 0, "returned unexpected value");
-    STASIS_ASSERT(err == 0, "failed to convert type: ullong");
-    STASIS_ASSERT(ini_getval_ullong(ini, "default", "ullong_01b", render_mode, &err, &tpl) == 1, "returned unexpected value");
-    STASIS_ASSERT(err == 0, "failed to convert type: ullong");
+    TEST_ASSERT(ini_getval_ullong(ini, "default", "ullong_01a", render_mode, &err, &tpl) == 0, "returned unexpected value");
+    TEST_ASSERT(err == 0, "failed to convert type: ullong");
+    TEST_ASSERT(ini_getval_ullong(ini, "default", "ullong_01b", render_mode, &err, &tpl) == 1, "returned unexpected value");
+    TEST_ASSERT(err == 0, "failed to convert type: ullong");
 
-    STASIS_ASSERT(ini_getval_float(ini, "default", "float_01a", render_mode, &err, &tpl) == -1.5F, "returned unexpected value");
-    STASIS_ASSERT(err == 0, "failed to convert type: float");
-    STASIS_ASSERT(ini_getval_float(ini, "default", "float_01b", render_mode, &err, &tpl) == 1.5F, "returned unexpected value");
-    STASIS_ASSERT(err == 0, "failed to convert type: float");
+    TEST_ASSERT(ini_getval_float(ini, "default", "float_01a", render_mode, &err, &tpl) == -1.5F, "returned unexpected value");
+    TEST_ASSERT(err == 0, "failed to convert type: float");
+    TEST_ASSERT(ini_getval_float(ini, "default", "float_01b", render_mode, &err, &tpl) == 1.5F, "returned unexpected value");
+    TEST_ASSERT(err == 0, "failed to convert type: float");
 
-    STASIS_ASSERT(ini_getval_double(ini, "default", "double_01a", render_mode, &err, &tpl) == -1.5L, "returned unexpected value");
-    STASIS_ASSERT(err == 0, "failed to convert type: double");
-    STASIS_ASSERT(ini_getval_double(ini, "default", "double_01b", render_mode, &err, &tpl) == 1.5L, "returned unexpected value");
-    STASIS_ASSERT(err == 0, "failed to convert type: double");
+    TEST_ASSERT(ini_getval_double(ini, "default", "double_01a", render_mode, &err, &tpl) == -1.5L, "returned unexpected value");
+    TEST_ASSERT(err == 0, "failed to convert type: double");
+    TEST_ASSERT(ini_getval_double(ini, "default", "double_01b", render_mode, &err, &tpl) == 1.5L, "returned unexpected value");
+    TEST_ASSERT(err == 0, "failed to convert type: double");
 
     tpl_free(&tpl);
     ini_free(&ini);
+    TEST_RETURN
 }
 
-void test_ini_getall() {
+TEST_UNIT(ini_getall) {
     const char *filename = "ini_open.ini";
     struct INIFILE *ini = NULL;
     const char *data = "[default]\nhello=world!\nthis=is a test\nx=1\ny=0\n";
 
     stasis_testing_write_ascii(filename, data);
     ini = ini_open(filename);
-    STASIS_ASSERT_FATAL(ini != NULL, "failed to open ini file");
+    if (!ini) {
+        TEST_THROW_ERROR("failed to open ini file");
+    }
 
     const struct INIData *d = NULL;
     while ((d = ini_getall(ini, "default")) != NULL) {
-        STASIS_ASSERT(d->key != NULL, "INIData key should not be NULL");
-        STASIS_ASSERT(d->value != NULL, "INIData key should not be NULL");
+        TEST_ASSERT(d->key != NULL, "INIData key should not be NULL");
+        TEST_ASSERT(d->value != NULL, "INIData key should not be NULL");
     }
     ini_free(&ini);
+    TEST_RETURN
 }
 
-int main(int argc, char *argv[]) {
-    STASIS_TEST_BEGIN_MAIN();
-    STASIS_TEST_FUNC *tests[] = {
-        test_ini_open_empty,
-        test_ini_open,
-        test_ini_section_search,
-        test_ini_has_key,
-        test_ini_setval_getval,
-        test_ini_getval_wrappers,
-        test_ini_getall,
+TEST_SUITE(__FILE__) {
+    const unit_test tests[] = {
+        TEST_UNIT_REPR(ini_open_empty),
+        TEST_UNIT_REPR(ini_open),
+        TEST_UNIT_REPR(ini_section_search),
+        TEST_UNIT_REPR(ini_has_key),
+        TEST_UNIT_REPR(ini_setval_getval),
+        TEST_UNIT_REPR(ini_getval_wrappers),
+        TEST_UNIT_REPR(ini_getall),
     };
-    STASIS_TEST_RUN(tests);
-    STASIS_TEST_END_MAIN();
+    TEST_SUITE_RUN(tests);
+    TEST_SUITE_RETURN
 }

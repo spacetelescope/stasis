@@ -9,7 +9,7 @@ static const char *targets[] = {
         "dog", "The quick brown fox jumps over the lazy ^^^.",
 };
 
-void test_replace_text() {
+TEST_UNIT(replace_text) {
     for (size_t i = 0; i < sizeof(targets) / sizeof(*targets); i += 2) {
         const char *target = targets[i];
         const char *expected = targets[i + 1];
@@ -18,14 +18,14 @@ void test_replace_text() {
 
         printf("input: %s\n", input);
         printf("target: %s\n", target);
-        STASIS_ASSERT(replace_text(input, target, "^^^", 0) == 0, "string replacement failed");
+        TEST_ASSERT(replace_text(input, target, "^^^", 0) == 0, "string replacement failed");
         printf("result: %s\n\n", input);
-        STASIS_ASSERT(strcmp(input, expected) == 0, "unexpected replacement");
+        TEST_ASSERT(strcmp(input, expected) == 0, "unexpected replacement");
     }
-
+    TEST_RETURN
 }
 
-void test_file_replace_text() {
+TEST_UNIT(file_replace_text) {
     for (size_t i = 0; i < sizeof(targets) / sizeof(*targets); i += 2) {
         const char *filename = "test_file_replace_text.txt";
         const char *target = targets[i];
@@ -35,31 +35,29 @@ void test_file_replace_text() {
         if (fp) {
             fprintf(fp, "%s", test_string);
             fclose(fp);
-            STASIS_ASSERT(file_replace_text(filename, target, "^^^", 0) == 0, "string replacement failed");
+            TEST_ASSERT(file_replace_text(filename, target, "^^^", 0) == 0, "string replacement failed");
         } else {
-            STASIS_ASSERT(false, "failed to open file for writing");
-            return;
+            TEST_THROW_ERROR("failed to open file for writing");
         }
 
         char input[STASIS_BUFSIZ] = {0};
         fp = fopen(filename, "r");
         if (fp) {
             fread(input, sizeof(*input), sizeof(input), fp);
-            STASIS_ASSERT(strcmp(input, expected) == 0, "unexpected replacement");
+            TEST_ASSERT(strcmp(input, expected) == 0, "unexpected replacement");
             fclose(fp);
         } else {
-            STASIS_ASSERT(false, "failed to open file for reading");
-            return;
+            TEST_THROW_ERROR("failed to open file for reading");
         }
     }
+    TEST_RETURN
 }
 
-int main(int argc, char *argv[]) {
-    STASIS_TEST_BEGIN_MAIN();
-    STASIS_TEST_FUNC *tests[] = {
-        test_replace_text,
-        test_file_replace_text,
+TEST_SUITE(__FILE__) {
+    const unit_test tests[] = {
+        TEST_UNIT_REPR(replace_text),
+        TEST_UNIT_REPR(file_replace_text),
     };
-    STASIS_TEST_RUN(tests);
-    STASIS_TEST_END_MAIN();
+    TEST_SUITE_RUN(tests);
+    TEST_SUITE_RETURN
 }

@@ -9,19 +9,20 @@ static struct Test *mock_test(const int ident) {
     return test;
 }
 
-void test_tests() {
+TEST_UNIT(tests) {
     const int initial = TEST_NUM_ALLOC_INITIAL;
     const int balloon = initial * 10;
     struct Tests *tests = tests_init(initial);
-    STASIS_ASSERT_FATAL(tests != NULL, "tests structure allocation failed");
-    STASIS_ASSERT(tests->num_alloc == (size_t) initial, "incorrect number of records initialized");
-    STASIS_ASSERT(tests->num_used == 0, "incorrect number of records used");
+    if (!tests) {
+        TEST_THROW_ERROR("tests structure allocation failed");
+    }
+    TEST_ASSERT(tests->num_alloc == (size_t) initial, "incorrect number of records initialized");
+    TEST_ASSERT(tests->num_used == 0, "incorrect number of records used");
 
     for (int i = 0; i < balloon; i++) {
         struct Test *test = mock_test(i);
         if (!test) {
-            SYSERROR("unable to allocate memory for test %d", i);
-            return;
+            TEST_THROW_ERROR("unable to allocate memory for test %d", i);
         }
         tests_add(tests, test);
     }
@@ -37,16 +38,16 @@ void test_tests() {
             errors++;
         }
     }
-    STASIS_ASSERT(errors == 0, "no errors should be detected in test->name member");
+    TEST_ASSERT(errors == 0, "no errors should be detected in test->name member");
 
     tests_free(&tests);
+    TEST_RETURN
 }
 
-int main(int argc, char *argv[]) {
-    STASIS_TEST_BEGIN_MAIN();
-    STASIS_TEST_FUNC *tests[] = {
-        test_tests,
+TEST_SUITE(__FILE__) {
+    const unit_test tests[] = {
+        TEST_UNIT_REPR(tests),
     };
-    STASIS_TEST_RUN(tests);
-    STASIS_TEST_END_MAIN();
+    TEST_SUITE_RUN(tests);
+    TEST_SUITE_RETURN
 }

@@ -1,25 +1,36 @@
 #include "testing.h"
 
 /*
-void test_NAME() {
+static int setup(void) {
+
+}
+
+static int teardown(void) {
+
+}
+*/
+
+/*
+TEST_UNIT(NAME) {
     struct testcase {
 
-    };
-    struct testcase tc[] = {
+    } tc[] = {
         { // ... },
     }
 
     for (size_t i = 0; i < sizeof(tc) / sizeof(*tc); i++) {
-        // STASIS_ASSERT();
+        // TEST_ASSERT();
     }
+    TEST_RETURN
 }
- */
+*/
 
-int main(int argc, char *argv[]) {
-    STASIS_TEST_BEGIN_MAIN();
-    STASIS_TEST_FUNC *tests[] = {
-        //test_NAME,
+TEST_SUITE(__FILE__) {
+    const unit_test tests[] = {
+        TEST_UNIT_REPR(NAME),
     };
-    STASIS_TEST_RUN(tests);
-    STASIS_TEST_END_MAIN();
+    //TEST_SUITE_SET_FIXTURE_SETUP(setup);
+    //TEST_SUITE_SET_FIXTURE_TEARDOWN(teardown);
+    TEST_SUITE_RUN(tests);
+    TEST_SUITE_RETURN();
 }
