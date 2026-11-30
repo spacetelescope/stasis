@@ -272,6 +272,7 @@ TEST_SUITE(__FILE__) {
     bootstrap_build_info(&ctx);
     delivery_init(&ctx, INI_READ_RENDER);
     CTX_INSTALL_CONDA();
+    globals.pip_packages = strlist_init();
     globals.conda_packages = strlist_init();
     strlist_append(&globals.conda_packages, "conda-build");
     delivery_conda_enable(&ctx);
