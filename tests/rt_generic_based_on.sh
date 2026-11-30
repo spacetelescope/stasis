@@ -18,6 +18,7 @@ for py_version in "${PYTHON_VERSIONS[@]}"; do
         --no-artifactory \
         "$TEST_DATA"/"$TEST_NAME".ini; then
         exit 1
+    fi
 done
 
 check_output_add "(null)"
