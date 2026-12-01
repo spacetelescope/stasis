@@ -97,7 +97,7 @@ if (TESTS)
 	set(CACHE{STCUNIT_VERSION}
 			TYPE STRING
 			HELP "STCUNIT version to install"
-			VALUE "1.1.1")
+			VALUE "1.1.2")
 	set(CACHE{STCUNIT_ARCHIVE_REFTYPE}
 			TYPE STRING
 			HELP "heads (i.e. branches) or refs (i.e. tags)"
