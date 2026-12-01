@@ -42,19 +42,19 @@ static int divider(struct tplfunc_frame *frame, void *result) {
     return 0;
 }
 
-void test_tpl_workflow() {
+TEST_UNIT(tpl_workflow) {
     struct tpl_pool *tpl = tpl_init();
     char *data = strdup("Hello world!");
     tpl_register(&tpl, "hello_message", &data);
 
     char *result = NULL;
     result = tpl_render(&tpl, "I said, \"{{ hello_message }}\"");
-    STASIS_ASSERT(strcmp(result, "I said, \"Hello world!\"") == 0, "stored value in key is incorrect");
+    TEST_ASSERT(strcmp(result, "I said, \"Hello world!\"") == 0, "stored value in key is incorrect");
     guard_free(result);
 
     setenv("HELLO", "Hello environment!", 1);
     result = tpl_render(&tpl, "{{ env:HELLO }}");
-    STASIS_ASSERT(strcmp(result, "Hello environment!") == 0, "environment variable content mismatch");
+    TEST_ASSERT(strcmp(result, "Hello environment!") == 0, "environment variable content mismatch");
     guard_free(result);
     unsetenv("HELLO");
 
@@ -64,31 +64,35 @@ void test_tpl_workflow() {
     const char *message_expected = "They wanted a Hello world! "
                                    "So we gave them a Hello world!";
     const int state = tpl_render_to_file(&tpl, message_fmt, message_file);
-    STASIS_ASSERT_FATAL(state == 0, "failed to write rendered string to file");
+    if (state) {
+        TEST_THROW_ERROR("failed to write rendered string to file");
+    }
     char *message_contents = stasis_testing_read_ascii(message_file);
-    STASIS_ASSERT(strcmp(message_contents, message_expected) == 0, "message in file does not match original message");
+    TEST_ASSERT(strcmp(message_contents, message_expected) == 0, "message in file does not match original message");
     guard_free(message_contents);
     remove(message_file);
 
     tpl_free(&tpl);
     guard_free(data);
+    TEST_RETURN
 }
 
-void test_tpl_register() {
+TEST_UNIT(tpl_register) {
     char *data = strdup("Hello world!");
     struct tpl_pool *tpl = tpl_init();
     unsigned used_before_register = tpl->used;
     tpl_register(&tpl, "hello_message", &data);
 
-    STASIS_ASSERT(tpl->used == (used_before_register + 1), "tpl_register did not increment allocation counter");
-    STASIS_ASSERT(tpl->used != 0, "register did not allocate a tpl_item record in the pool");
+    TEST_ASSERT(tpl->used == (used_before_register + 1), "tpl_register did not increment allocation counter");
+    TEST_ASSERT(tpl->used != 0, "register did not allocate a tpl_item record in the pool");
     const char *message = tpl_getval(&tpl, "hello_message");
-    STASIS_ASSERT(strcmp(message, "Hello world!") == 0, "stored message corrupt");
+    TEST_ASSERT(strcmp(message, "Hello world!") == 0, "stored message corrupt");
     free(data);
     tpl_free(&tpl);
+    TEST_RETURN
 }
 
-void test_tpl_register_func() {
+TEST_UNIT(tpl_register_func) {
     struct testcase {
         const char *key;
         int argc;
@@ -108,36 +112,36 @@ void test_tpl_register_func() {
 
     char *result = NULL;
     result = tpl_render(&tpl, "{{ func:add(0,3) }}");
-    STASIS_ASSERT(result != NULL && strcmp(result, "3") == 0, "add: Answer was not 3");
+    TEST_ASSERT(result != NULL && strcmp(result, "3") == 0, "add: Answer was not 3");
     guard_free(result);
     result = tpl_render(&tpl, "{{ func:add(1,2) }}");
-    STASIS_ASSERT(result != NULL && strcmp(result, "3") == 0, "add: Answer was not 3");
+    TEST_ASSERT(result != NULL && strcmp(result, "3") == 0, "add: Answer was not 3");
     guard_free(result);
     result = tpl_render(&tpl, "{{ func:sub(6,3) }}");
-    STASIS_ASSERT(result != NULL && strcmp(result, "3") == 0, "sub: was not 3");
+    TEST_ASSERT(result != NULL && strcmp(result, "3") == 0, "sub: was not 3");
     guard_free(result);
     result = tpl_render(&tpl, "{{ func:sub(4,1) }}");
-    STASIS_ASSERT(result != NULL && strcmp(result, "3") == 0, "sub: Answer was not 3");
+    TEST_ASSERT(result != NULL && strcmp(result, "3") == 0, "sub: Answer was not 3");
     guard_free(result);
     result = tpl_render(&tpl, "{{ func:mul(1,   3) }}");
-    STASIS_ASSERT(result != NULL && strcmp(result, "3") == 0, "mul: Answer was not 3");
+    TEST_ASSERT(result != NULL && strcmp(result, "3") == 0, "mul: Answer was not 3");
     guard_free(result);
     result = tpl_render(&tpl, "{{ func:div(6,2) }}");
-    STASIS_ASSERT(result != NULL && strcmp(result, "3") == 0, "div: Answer was not 3");
+    TEST_ASSERT(result != NULL && strcmp(result, "3") == 0, "div: Answer was not 3");
     guard_free(result);
     result = tpl_render(&tpl, "{{ func:div(3,1) }}");
-    STASIS_ASSERT(result != NULL && strcmp(result, "3") == 0, "div: Answer was not 3");
+    TEST_ASSERT(result != NULL && strcmp(result, "3") == 0, "div: Answer was not 3");
     guard_free(result);
     tpl_free(&tpl);
+    TEST_RETURN
 }
 
-int main(int argc, char *argv[]) {
-    STASIS_TEST_BEGIN_MAIN();
-    STASIS_TEST_FUNC *tests[] = {
-        test_tpl_workflow,
-        test_tpl_register_func,
-        test_tpl_register,
+TEST_SUITE(__FILE__) {
+    const unit_test tests[] = {
+        TEST_UNIT_REPR(tpl_workflow),
+        TEST_UNIT_REPR(tpl_register_func),
+        TEST_UNIT_REPR(tpl_register),
     };
-    STASIS_TEST_RUN(tests);
-    STASIS_TEST_END_MAIN();
+    TEST_SUITE_RUN(tests);
+    TEST_SUITE_RETURN
 }

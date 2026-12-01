@@ -2,13 +2,23 @@
 #include "conda.h"
 #include "delivery.h"
 
-int conda_is_installed = 0;
+#define CTX_INSTALL_CONDA() \
+    do { \
+        char *install_url = calloc(4096, sizeof(*install_url)); \
+        if (!install_url) { \
+            fprintf(stderr, "unable to allocate memory for installer url\n"); \
+        } \
+        delivery_get_conda_installer_url(&ctx, install_url, PATH_MAX); \
+        delivery_get_conda_installer(&ctx, install_url); \
+        delivery_install_conda(ctx.conda.installer_path, ctx.storage.conda_install_prefix); \
+        guard_free(install_url); \
+    } while (0)
 
-void test_micromamba() {
-    const char *cwd_workspace = TEST_WORKSPACE_DIR;
+TEST_UNIT(micromamba) {
     char mm_prefix[PATH_MAX] = {0};
     char c_prefix[PATH_MAX] = {0};
-    snprintf(mm_prefix, sizeof(mm_prefix), "%s/%s/%s", cwd_workspace, "tools", "micromamba");
+
+    snprintf(mm_prefix, sizeof(mm_prefix), "%s/%s/%s", TEST_LOCAL_WORKSPACE_DIR, "tools", "micromamba");
     snprintf(c_prefix, sizeof(c_prefix), "%s/%s", mm_prefix, "conda");
 
     struct testcase {
@@ -17,41 +27,42 @@ void test_micromamba() {
         int result;
     };
     struct testcase tc[] = {
-            {.mminfo = {.download_dir = (char *) cwd_workspace, .micromamba_prefix = mm_prefix, .conda_prefix = c_prefix}, .cmd = "info", .result = 0},
-            {.mminfo = {.download_dir = (char *) cwd_workspace, .micromamba_prefix = mm_prefix, .conda_prefix = c_prefix}, .cmd = "env list", .result = 0},
-            {.mminfo = {.download_dir = (char *) cwd_workspace, .micromamba_prefix = mm_prefix, .conda_prefix = c_prefix}, .cmd = "run python3 -V", .result = 0},
-            {.mminfo = {.download_dir = (char *) cwd_workspace, .micromamba_prefix = mm_prefix, .conda_prefix = c_prefix}, .cmd = "no_such_option", .result = 109},
+            {.mminfo = {.download_dir = (char *) TEST_LOCAL_WORKSPACE_DIR, .micromamba_prefix = mm_prefix, .conda_prefix = c_prefix}, .cmd = "info", .result = 0},
+            {.mminfo = {.download_dir = (char *) TEST_LOCAL_WORKSPACE_DIR, .micromamba_prefix = mm_prefix, .conda_prefix = c_prefix}, .cmd = "env list", .result = 0},
+            {.mminfo = {.download_dir = (char *) TEST_LOCAL_WORKSPACE_DIR, .micromamba_prefix = mm_prefix, .conda_prefix = c_prefix}, .cmd = "run python3 -V", .result = 0},
+            {.mminfo = {.download_dir = (char *) TEST_LOCAL_WORKSPACE_DIR, .micromamba_prefix = mm_prefix, .conda_prefix = c_prefix}, .cmd = "no_such_option", .result = 109},
     };
 
     for (size_t i = 0; i < sizeof(tc) / sizeof(*tc); i++) {
         struct testcase *item = &tc[i];
-        STASIS_ASSERT(micromamba_install(&item->mminfo) == 0, "micromamba installation failed");
+        TEST_ASSERT(micromamba_install(&item->mminfo) == 0, "micromamba installation failed");
         int result = micromamba(&item->mminfo, (char *) item->cmd);
         if (result > 0) {
             result = result >> 8;
         }
-        STASIS_ASSERT(result == item->result, "unexpected exit value");
+        TEST_ASSERT(result == item->result, "unexpected exit value");
         SYSDEBUG("micromamba command: '%s' (returned: %d)", item->cmd, result);
     }
+    TEST_RETURN
 }
 
 static char conda_prefix[PATH_MAX] = {0};
 struct Delivery ctx;
 
-void test_conda_installation() {
-    char *install_url = calloc(255, sizeof(install_url));
-    delivery_get_conda_installer_url(&ctx, install_url, PATH_MAX);
-    delivery_get_conda_installer(&ctx, install_url);
-    delivery_install_conda(ctx.conda.installer_path, ctx.storage.conda_install_prefix);
-
-    guard_free(install_url);
-    STASIS_ASSERT_FATAL(access(ctx.storage.conda_install_prefix, F_OK) == 0, "conda was not installed correctly");
-    STASIS_ASSERT_FATAL(conda_activate(ctx.storage.conda_install_prefix, "base") == 0, "unable to activate base environment");
-    STASIS_ASSERT_FATAL(conda_exec("info") == 0, "conda was not installed correctly");
-    conda_is_installed = 1;
+TEST_UNIT(conda_installation) {
+    if (access(ctx.storage.conda_install_prefix, F_OK)) {
+        TEST_THROW_ERROR("conda was not installed correctly");
+    }
+    if (conda_activate(ctx.storage.conda_install_prefix, "base")) {
+        TEST_THROW_ERROR("unable to activate base environment");
+    }
+    if (conda_exec("info")) {
+        TEST_THROW_ERROR("conda was not installed correctly");
+    }
+    TEST_RETURN
 }
 
-void test_conda_activate() {
+TEST_UNIT(conda_activate) {
     struct testcase {
         const char *key;
         char *value;
@@ -64,73 +75,85 @@ void test_conda_activate() {
         {.key = "CONDA_PREFIX", ctx.storage.conda_install_prefix},
     };
 
-    STASIS_SKIP_IF(!conda_is_installed, "cannot run without conda");
-    STASIS_ASSERT_FATAL(conda_activate(ctx.storage.conda_install_prefix, "base") == 0, "unable to activate base environment");
+    if (conda_activate(ctx.storage.conda_install_prefix, "base")) {
+        TEST_THROW_ERROR("unable to activate base environment");
+    }
     runtime_replace(&ctx.runtime.environ, __environ);
     for (size_t i = 0; i < sizeof(tc) / sizeof(*tc); i++) {
         struct testcase *item = &tc[i];
         char *value = getenv(item->key);
-        STASIS_ASSERT(value != NULL, "expected key to exist, but doesn't. conda is not activated.");
+        TEST_ASSERT(value != NULL, "expected key to exist, but doesn't. conda is not activated.");
         if (value) {
-            STASIS_ASSERT(strcmp(value, item->value) == 0, "conda variable value mismatch");
+            TEST_ASSERT(strcmp(value, item->value) == 0, "conda variable value mismatch");
         }
     }
+    TEST_RETURN
 }
 
-void test_conda_exec() {
-    STASIS_ASSERT(conda_exec("--version") == 0, "conda is broken");
-    STASIS_ASSERT(conda_exec("info") == 0, "conda is broken");
-    STASIS_ASSERT(conda_exec("search fitsverify") == 0, "conda is broken");
-    STASIS_ASSERT(conda_exec("create -n testenv") == 0, "conda is broken");
-    STASIS_ASSERT(conda_exec("install -n testenv fitsverify") == 0, "conda is broken");
-    STASIS_ASSERT(conda_exec("update -n testenv fitsverify") == 0, "conda is broken");
-    STASIS_ASSERT(conda_exec("list -n testenv") == 0, "conda is broken");
-    STASIS_ASSERT(conda_exec("run -n testenv fitsverify") == 0, "conda is broken");
-    STASIS_ASSERT(conda_exec("notasubcommand --help") != 0, "conda is broken");
+TEST_UNIT(conda_exec) {
+    TEST_ASSERT(conda_exec("--version") == 0, "conda is broken");
+    TEST_ASSERT(conda_exec("info") == 0, "conda is broken");
+    TEST_ASSERT(conda_exec("search fitsverify") == 0, "conda is broken");
+    TEST_ASSERT(conda_exec("create -n testenv") == 0, "conda is broken");
+    TEST_ASSERT(conda_exec("install -n testenv fitsverify") == 0, "conda is broken");
+    TEST_ASSERT(conda_exec("update -n testenv fitsverify") == 0, "conda is broken");
+    TEST_ASSERT(conda_exec("list -n testenv") == 0, "conda is broken");
+    TEST_ASSERT(conda_exec("run -n testenv fitsverify") == 0, "conda is broken");
+    TEST_ASSERT(conda_exec("notasubcommand --help") != 0, "conda is broken");
+    TEST_RETURN
 }
 
-void test_python_exec() {
+TEST_UNIT(python_exec) {
     const char *python_system_path = find_program("python3");
     char python_path[PATH_MAX];
     snprintf(python_path, sizeof(python_path), "%s/bin/python3", ctx.storage.conda_install_prefix);
 
-    STASIS_ASSERT(strcmp(python_path, python_system_path ? python_system_path : "/not/found") == 0, "conda is not configured correctly.");
-    STASIS_ASSERT(python_exec("-V") == 0, "python is broken");
+    TEST_ASSERT(strcmp(python_path, python_system_path ? python_system_path : "/not/found") == 0, "conda is not configured correctly.");
+    TEST_ASSERT(python_exec("-V") == 0, "python is broken");
+    TEST_RETURN
 }
 
-void test_conda_setup_headless() {
-    globals.conda_packages = strlist_init();
-    globals.pip_packages = strlist_init();
-    strlist_append(&globals.conda_packages, "conda-build");
-    strlist_append(&globals.pip_packages, "pytest");
+TEST_UNIT(conda_setup_headless) {
+    if (!strlist_contains(globals.conda_packages, "conda-build", NULL)) {
+        strlist_append(&globals.conda_packages, "conda-build");
+    }
+    if (!strlist_contains(globals.pip_packages, "pytest", NULL)) {
+        strlist_append(&globals.pip_packages, "pytest");
+    }
     struct CondaCapabilities cc;
     int capable = conda_capable(&cc, ctx.storage.conda_install_prefix);
-    STASIS_ASSERT_FATAL(capable == EXIT_SUCCESS, "conda capability check function should not fail");
-    STASIS_ASSERT(conda_setup_headless(&cc) == 0, "headless configuration failed");
+    if (capable != EXIT_SUCCESS) {
+        TEST_THROW_ERROR("conda capability check function should not fail");
+    }
+    TEST_ASSERT(conda_setup_headless(&cc) == 0, "headless configuration failed");
     conda_capable_free(&cc);
+    TEST_RETURN
 }
 
-void test_conda_env_create_from_uri() {
+TEST_UNIT(conda_env_create_from_uri) {
     const char *url = "https://ssb.stsci.edu/jhunk/stasis_test/test_conda_env_create_from_uri.yml";
     char *name = strdup(__func__);
-    STASIS_ASSERT(conda_env_create_from_uri(name, (char *) url, "3.11") == 0, "creating an environment from a remote source failed");
+    TEST_ASSERT(conda_env_create_from_uri(name, (char *) url, "3.11") == 0, "creating an environment from a remote source failed");
     free(name);
+    TEST_RETURN
 }
 
-void test_conda_env_create_export_remove() {
+TEST_UNIT(conda_env_create_export_remove) {
     char *name = strdup(__func__);
-    STASIS_ASSERT(conda_env_create(name, "3", "fitsverify") == 0, "unable to create a simple environment");
-    STASIS_ASSERT(conda_env_export(name, ".", name) == 0, "unable to export an environment");
-    STASIS_ASSERT(conda_env_remove(name) == 0, "unable to remove an environment");
+    TEST_ASSERT(conda_env_create(name, "3", "fitsverify") == 0, "unable to create a simple environment");
+    TEST_ASSERT(conda_env_export(name, ".", name) == 0, "unable to export an environment");
+    TEST_ASSERT(conda_env_remove(name) == 0, "unable to remove an environment");
     free(name);
+    TEST_RETURN
 }
 
-void test_conda_index() {
+TEST_UNIT(conda_index) {
     mkdirs("channel/noarch", 0755);
-    STASIS_ASSERT(conda_index("channel") == 0, "cannot index a simple conda channel");
+    TEST_ASSERT(conda_index("channel") == 0, "cannot index a simple conda channel");
+    TEST_RETURN
 }
 
-void test_pip_index_provides() {
+TEST_UNIT(pip_index_provides) {
     struct testcase {
         const char *pindex;
         const char *name;
@@ -144,9 +167,9 @@ void test_pip_index_provides() {
         {.pindex = "", .name = "", .expected = PKG_NOT_FOUND},
     };
     for (size_t i = 0; i < sizeof(tc) / sizeof(*tc); i++) {
-        struct testcase *test = &tc[i];
-        int result = pkg_index_provides(PKG_USE_PIP, test->pindex, test->name, ".");
-        STASIS_ASSERT(result == test->expected, "Unexpected result");
+        const struct testcase *test = &tc[i];
+        const int result = pkg_index_provides(PKG_USE_PIP, test->pindex, test->name, ".");
+        TEST_ASSERT(result == test->expected, "Unexpected result");
         if (PKG_INDEX_PROVIDES_FAILED(result)) {
             SYSERROR("%s", pkg_index_provides_strerror(result));
         } else if (result == PKG_NOT_FOUND) {
@@ -155,16 +178,18 @@ void test_pip_index_provides() {
             SYSDEBUG("package found: '%s'", test->name);
         }
     }
+    TEST_RETURN
 }
 
-void test_conda_get_active_environment() {
+TEST_UNIT(conda_get_active_environment) {
     conda_activate(ctx.storage.conda_install_prefix, "base");
     char *active_env = conda_get_active_environment();
-    STASIS_ASSERT(strcmp(active_env, "base") == 0, "base environment not active");
+    TEST_ASSERT(strcmp(active_env, "base") == 0, "base environment not active");
     guard_free(active_env);
+    TEST_RETURN
 }
 
-void test_conda_provides() {
+TEST_UNIT(conda_provides) {
     struct testcase {
         const char *name;
         int expected;
@@ -179,39 +204,45 @@ void test_conda_provides() {
         struct testcase *test = &tc[i];
         int result = pkg_index_provides(PKG_USE_CONDA, NULL, test->name, ".");
         printf("%s returned %d, expecting %d\n", test->name, result, test->expected);
-        STASIS_ASSERT(result == test->expected, "Unexpected result");
+        TEST_ASSERT(result == test->expected, "Unexpected result");
     }
+    TEST_RETURN
 }
 
-void test_delivery_gather_tool_versions() {
+TEST_UNIT(delivery_gather_tool_versions) {
     int status = delivery_gather_tool_versions(&ctx);
-    STASIS_ASSERT(status == 0, "Failed to gather tool versions");
-    STASIS_ASSERT(!isempty(ctx.conda.tool_version), "conda version is empty");
-    STASIS_ASSERT(!isempty(ctx.conda.tool_build_version), "conda_build version is empty");
+    TEST_ASSERT(status == 0, "Failed to gather tool versions");
+    TEST_ASSERT(!isempty(ctx.conda.tool_version), "conda version is empty");
+    TEST_ASSERT(!isempty(ctx.conda.tool_build_version), "conda_build version is empty");
+    TEST_RETURN
 }
 
-int main(int argc, char *argv[]) {
-    STASIS_TEST_BEGIN_MAIN();
-    STASIS_TEST_FUNC *tests[] = {
-        test_micromamba,
-        test_conda_installation,
-        test_conda_activate,
-        test_conda_setup_headless,
-        test_conda_provides,
-        test_pip_index_provides,
-        test_conda_get_active_environment,
-        test_conda_exec,
-        test_python_exec,
-        test_conda_env_create_from_uri,
-        test_conda_env_create_export_remove,
-        test_conda_index,
-        test_delivery_gather_tool_versions,
-    };
+static int unit_setup(void) {
+    char cwd[4096] = {0};
+    if (!getcwd(cwd, sizeof(cwd))) {
+        fprintf(stderr, "unable to determine current working directory\n");
+        exit(1);
+    }
+    setenv("HOME", cwd, 1);
+    return 0;
+}
 
+static int unit_teardown(void) {
+    return 0;
+}
 
-    snprintf(conda_prefix, strlen(TEST_WORKSPACE_DIR) + strlen("conda") + 2, "%s/conda", TEST_WORKSPACE_DIR);
+TEST_SUITE(__FILE__) {
+    char stasis_root[4096] = {0};
+    snprintf(stasis_root, sizeof(stasis_root) - 8, "%s/stasis", TEST_SUITE_WORKSPACE_DIR);
+    mkdir(stasis_root, 0755);
 
-    const char *installer_version = "26.3.2-2";
+    char tempdir[4096] = {0};
+    snprintf(tempdir, sizeof(tempdir) - 5, "%s/tmp", TEST_SUITE_WORKSPACE_DIR);
+    mkdir(tempdir, 0755);
+    setenv("TMPDIR", tempdir, 1);
+    snprintf(conda_prefix, strlen(tempdir) + strlen("conda") + 2, "%s/conda", tempdir);
+
+    const char *installer_version = "26.9.4-2";
     const char *mockinidata = "[meta]\n"
                               "name = mock\n"
                               "version = 1.0.0\n"
@@ -234,16 +265,41 @@ int main(int argc, char *argv[]) {
 
     const char *sysconfdir = getenv("STASIS_SYSCONFDIR");
     globals.sysconfdir = strdup(sysconfdir ? sysconfdir : STASIS_SYSCONFDIR);
-    ctx.storage.root = strdup(TEST_WORKSPACE_DIR);
+    ctx.storage.root = strdup(stasis_root);
 
     setenv("LANG", "C", 1);
     delivery_init_tpl_pool(&ctx);
     bootstrap_build_info(&ctx);
     delivery_init(&ctx, INI_READ_RENDER);
+    CTX_INSTALL_CONDA();
+    globals.pip_packages = strlist_init();
+    globals.conda_packages = strlist_init();
+    strlist_append(&globals.conda_packages, "conda-build");
+    delivery_conda_enable(&ctx);
 
-    STASIS_TEST_RUN(tests);
+    const unit_test tests[] = {
+        TEST_UNIT_REPR(micromamba),
+        TEST_UNIT_REPR(conda_installation),
+        TEST_UNIT_REPR(conda_activate),
+        TEST_UNIT_REPR(conda_setup_headless),
+        TEST_UNIT_REPR(conda_provides),
+        TEST_UNIT_REPR(pip_index_provides),
+        TEST_UNIT_REPR(conda_get_active_environment),
+        TEST_UNIT_REPR(conda_exec),
+        TEST_UNIT_REPR(python_exec),
+        TEST_UNIT_REPR(conda_env_create_from_uri),
+        TEST_UNIT_REPR(conda_env_create_export_remove),
+        TEST_UNIT_REPR(conda_index),
+        TEST_UNIT_REPR(delivery_gather_tool_versions),
+    };
+
+    TEST_SUITE_SET_FIXTURE_SETUP(unit_setup);
+    TEST_SUITE_SET_FIXTURE_TEARDOWN(unit_teardown);
+    TEST_SUITE_RUN(tests);
 
     delivery_free(&ctx);
     globals_free();
-    STASIS_TEST_END_MAIN();
+    memset(&ctx, 0, sizeof(ctx));
+
+    TEST_SUITE_RETURN
 }

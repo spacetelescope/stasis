@@ -1,6 +1,6 @@
 #include "testing.h"
 
-void test_to_short_version() {
+TEST_UNIT(to_short_version) {
     struct testcase {
         const char *data;
         const char *expected;
@@ -15,15 +15,17 @@ void test_to_short_version() {
 
     for (size_t i = 0; i < sizeof(tc) / sizeof(*tc); i++) {
         char *result = to_short_version(tc[i].data);
-        STASIS_ASSERT_FATAL(result != NULL, "should not be NULL");
+        if (!result) {
+            TEST_THROW_ERROR("result should not be NULL, input was '%s'", tc[i].data);
+        }
         printf("%s[%zu], result: %s, expected: %s\n", __func__, i, result, tc[i].expected);
-        STASIS_ASSERT(strcmp(result, tc[i].expected) == 0, "unexpected result");
+        TEST_ASSERT(strcmp(result, tc[i].expected) == 0, "unexpected result");
         guard_free(result);
     }
-
+    TEST_RETURN
 }
 
-void test_tolower_s() {
+TEST_UNIT(tolower_s) {
     struct testcase {
         const char *data;
         const char *expected;
@@ -40,11 +42,12 @@ void test_tolower_s() {
         strncpy(input, tc[i].data, sizeof(input) - 1);
         input[sizeof(input) - 1] = '\0';
         tolower_s(input);
-        STASIS_ASSERT(strcmp(input, tc[i].expected) == 0, "unexpected result");
+        TEST_ASSERT(strcmp(input, tc[i].expected) == 0, "unexpected result");
     }
+    TEST_RETURN
 }
 
-void test_isdigit_s() {
+TEST_UNIT(isdigit_s) {
     struct testcase {
         const char *data;
         int expected;
@@ -61,11 +64,12 @@ void test_isdigit_s() {
     };
 
     for (size_t i = 0; i < sizeof(tc) / sizeof(*tc); i++) {
-        STASIS_ASSERT(isdigit_s(tc[i].data) == tc[i].expected, "unexpected result");
+        TEST_ASSERT(isdigit_s(tc[i].data) == tc[i].expected, "unexpected result");
     }
+    TEST_RETURN
 }
 
-void test_strdup_array_and_strcmp_array() {
+TEST_UNIT(strdup_array_and_strcmp_array) {
     struct testcase {
         const char **data;
         const char **expected;
@@ -77,10 +81,10 @@ void test_strdup_array_and_strcmp_array() {
          .expected = (const char *[]) {"I", "have", "a", "pencil", "box", NULL}},
     };
 
-    STASIS_ASSERT(strdup_array(NULL) == NULL, "returned non-NULL on NULL argument");
+    TEST_ASSERT(strdup_array(NULL) == NULL, "returned non-NULL on NULL argument");
     for (size_t outer = 0; outer < sizeof(tc) / sizeof(*tc); outer++) {
         char **result = strdup_array((char **) tc[outer].data);
-        STASIS_ASSERT(strcmp_array((const char **) result, tc[outer].expected) == 0, "array members were different");
+        TEST_ASSERT(strcmp_array((const char **) result, tc[outer].expected) == 0, "array members were different");
         guard_array_free(result);
     }
 
@@ -91,17 +95,18 @@ void test_strdup_array_and_strcmp_array() {
                     .expected = (const char *[]) {"I", "have", "a", "pencil", "box", NULL}},
     };
 
-    STASIS_ASSERT(strcmp_array(tc[0].data, NULL) > 0, "right argument is NULL, expected positive return");
-    STASIS_ASSERT(strcmp_array(NULL, tc[0].data) < 0, "left argument is NULL, expected negative return");
-    STASIS_ASSERT(strcmp_array(NULL, NULL) == 0, "left and right arguments are NULL, expected zero return");
+    TEST_ASSERT(strcmp_array(tc[0].data, NULL) > 0, "right argument is NULL, expected positive return");
+    TEST_ASSERT(strcmp_array(NULL, tc[0].data) < 0, "left argument is NULL, expected negative return");
+    TEST_ASSERT(strcmp_array(NULL, NULL) == 0, "left and right arguments are NULL, expected zero return");
     for (size_t outer = 0; outer < sizeof(tc_bad) / sizeof(*tc_bad); outer++) {
         char **result = strdup_array((char **) tc_bad[outer].data);
-        STASIS_ASSERT(strcmp_array((const char **) result, tc_bad[outer].expected) != 0, "array members were identical");
+        TEST_ASSERT(strcmp_array((const char **) result, tc_bad[outer].expected) != 0, "array members were identical");
         guard_array_free(result);
     }
+    TEST_RETURN
 }
 
-void test_strchrdel() {
+TEST_UNIT(strchrdel) {
     struct testcase {
         const char *data;
         const char *input;
@@ -121,12 +126,13 @@ void test_strchrdel() {
         strchrdel(data, tc[i].input);
         printf("data after: %s\n", data);
         debug_hexdump(data, strlen(data) + 1);
-        STASIS_ASSERT(strcmp(data, tc[i].expected) == 0, "wrong status for condition");
+        TEST_ASSERT(strcmp(data, tc[i].expected) == 0, "wrong status for condition");
         guard_free(data);
     }
+    TEST_RETURN
 }
 
-void test_endswith() {
+TEST_UNIT(endswith) {
     struct testcase {
         const char *data;
         const char *input;
@@ -147,11 +153,12 @@ void test_endswith() {
     };
     for (size_t i = 0; i < sizeof(tc) / sizeof(*tc); i++) {
         int result = endswith(tc[i].data, tc[i].input);
-        STASIS_ASSERT(result == tc[i].expected, "wrong status for condition");
+        TEST_ASSERT(result == tc[i].expected, "wrong status for condition");
     }
+    TEST_RETURN
 }
 
-void test_startswith() {
+TEST_UNIT(startswith) {
     struct testcase {
         const char *data;
         const char *input;
@@ -172,11 +179,12 @@ void test_startswith() {
     };
     for (size_t i = 0; i < sizeof(tc) / sizeof(*tc); i++) {
         int result = startswith(tc[i].data, tc[i].input);
-        STASIS_ASSERT(result == tc[i].expected, "wrong status for condition");
+        TEST_ASSERT(result == tc[i].expected, "wrong status for condition");
     }
+    TEST_RETURN
 }
 
-void test_num_chars() {
+TEST_UNIT(num_chars) {
     struct testcase {
         const char *data;
         const char input;
@@ -192,11 +200,12 @@ void test_num_chars() {
         const int count = num_chars(tc[i].data, tc[i].input);
         SYSDEBUG("input[%zu] = '%s'", i, tc[i].data);
         SYSDEBUG("result[%zu:'%c'] = %d", i, tc[i].input, count);
-        STASIS_ASSERT(count == tc[i].expected, "incorrect number of characters detected");
+        TEST_ASSERT(count == tc[i].expected, "incorrect number of characters detected");
     }
+    TEST_RETURN
 }
 
-void test_split() {
+TEST_UNIT(split) {
     struct testcase {
             const char *data;
             const size_t max_split;
@@ -222,12 +231,13 @@ void test_split() {
                 debug_hexdump(result[j], strlen(result[j]) + 1);
             }
         }
-        STASIS_ASSERT(strcmp_array((const char **) result, tc[i].expected) == 0, "Split failed");
+        TEST_ASSERT(strcmp_array((const char **) result, tc[i].expected) == 0, "Split failed");
         guard_array_free(result);
     }
+    TEST_RETURN
 }
 
-void test_join() {
+TEST_UNIT(join) {
     struct testcase {
         const char **data;
         const char *delim;
@@ -243,12 +253,13 @@ void test_join() {
         char *result = join((char **) tc[i].data, tc[i].delim);
         SYSDEBUG("result[%zu] = '%s'", i, result ? result : "NULL");
         debug_hexdump(result, strlen(result ? result : ""));
-        STASIS_ASSERT(strcmp(result ? result : "", tc[i].expected) == 0, "failed to join array");
+        TEST_ASSERT(strcmp(result ? result : "", tc[i].expected) == 0, "failed to join array");
         guard_free(result);
     }
+    TEST_RETURN
 }
 
-void test_join_ex() {
+TEST_UNIT(join_ex) {
     struct testcase {
         const char *delim;
         const char *expected;
@@ -263,12 +274,13 @@ void test_join_ex() {
         char *result = join_ex((char *) tc[i].delim, "a", "b", "c", "d", "e", NULL);
         SYSDEBUG("result[%zu] = '%s'\n", i, result);
         debug_hexdump(result, (int) strlen(result) + 1);
-        STASIS_ASSERT(strcmp(result ? result : "", tc[i].expected) == 0, "failed to join array");
+        TEST_ASSERT(strcmp(result ? result : "", tc[i].expected) == 0, "failed to join array");
         guard_free(result);
     }
+    TEST_RETURN
 }
 
-void test_substring_between() {
+TEST_UNIT(substring_between) {
     struct testcase {
         const char *data;
         const char *delim;
@@ -292,12 +304,13 @@ void test_substring_between() {
         SYSDEBUG("input[%zu] = '%s'", i, tc[i].data ? tc[i].data : "NULL");
         SYSDEBUG("result[%zu] = '%s'", i, result ? result : "NULL");
         debug_hexdump(result, result ? strlen(result) + 1 : 0);
-        STASIS_ASSERT(strcmp(result ? result : "", tc[i].expected) == 0, "unable to extract substring");
+        TEST_ASSERT(strcmp(result ? result : "", tc[i].expected) == 0, "unable to extract substring");
         guard_free(result);
     }
+    TEST_RETURN
 }
 
-void test_strdeldup() {
+TEST_UNIT(strdeldup) {
     struct testcase {
         char **data;
         const char **expected;
@@ -321,20 +334,23 @@ void test_strdeldup() {
             debug_hexdump(result_str, strlen(result_str));
             guard_free(result_str);
         }
-        STASIS_ASSERT(strcmp_array((const char **) result, tc[i].expected) == 0, "incorrect number of duplicates removed");
+        TEST_ASSERT(strcmp_array((const char **) result, tc[i].expected) == 0, "incorrect number of duplicates removed");
         guard_array_free(result);
     }
+    TEST_RETURN
 }
 
-void test_strsort() {
-
+TEST_UNIT(strsort) {
+    TEST_THROW_SKIP("not implemented");
+    TEST_RETURN
 }
 
-void test_strstr_array() {
-
+TEST_UNIT(strstr_array) {
+    TEST_THROW_SKIP("not implemented");
+    TEST_RETURN
 }
 
-void test_lstrip() {
+TEST_UNIT(lstrip) {
     struct testcase {
         const char *data;
         const char *expected;
@@ -346,7 +362,7 @@ void test_lstrip() {
         {.data = "    I    am a string.\n", .expected = "I    am a string.\n"},
     };
 
-    STASIS_ASSERT(lstrip(NULL) == NULL, "incorrect return type");
+    TEST_ASSERT(lstrip(NULL) == NULL, "incorrect return type");
     const size_t maxlen = 64;
     for (size_t i = 0; i < sizeof(tc) / sizeof(*tc); i++) {
         char *buf = calloc(maxlen + 1, sizeof(*buf));
@@ -355,12 +371,13 @@ void test_lstrip() {
         SYSDEBUG("input[%zu] = '%s'", i, buf);
         SYSDEBUG("result[%zu] = '%s'", i, result ? result : "NULL");
         debug_hexdump(result, maxlen);
-        STASIS_ASSERT(strcmp(result ? result : "", tc[i].expected) == 0, "incorrect strip-from-left");
+        TEST_ASSERT(strcmp(result ? result : "", tc[i].expected) == 0, "incorrect strip-from-left");
         guard_free(buf);
     }
+    TEST_RETURN
 }
 
-void test_strip() {
+TEST_UNIT(strip) {
     struct testcase {
         const char *data;
         const char *expected;
@@ -374,7 +391,7 @@ void test_strip() {
             {.data = " ", .expected = ""},
     };
 
-    STASIS_ASSERT(strip(NULL) == NULL, "incorrect return type");
+    TEST_ASSERT(strip(NULL) == NULL, "incorrect return type");
     const ssize_t maxlen = 64;
     for (size_t i = 0; i < sizeof(tc) / sizeof(*tc); i++) {
         char *buf = calloc(maxlen + 1, sizeof(*buf));
@@ -383,34 +400,35 @@ void test_strip() {
         SYSDEBUG("input[%zu] = '%s'", i, buf);
         SYSDEBUG("result[%zu] = '%s'", i, result ? result : "NULL");
         debug_hexdump(result, maxlen);
-        STASIS_ASSERT(strcmp(result ? result : "", tc[i].expected) == 0, "incorrect strip-from-right");
+        TEST_ASSERT(strcmp(result ? result : "", tc[i].expected) == 0, "incorrect strip-from-right");
         guard_free(buf);
     }
+    TEST_RETURN
 }
 
-void test_isempty() {
-
+TEST_UNIT(isempty) {
+    TEST_THROW_SKIP("not implemented");
+    TEST_RETURN
 }
 
-int main(int argc, char *argv[]) {
-    STASIS_TEST_BEGIN_MAIN();
-    STASIS_TEST_FUNC *tests[] = {
-            test_to_short_version,
-            test_tolower_s,
-            test_isdigit_s,
-            test_strdup_array_and_strcmp_array,
-            test_strchrdel,
-            test_strdeldup,
-            test_lstrip,
-            test_strip,
-            test_num_chars,
-            test_startswith,
-            test_endswith,
-            test_split,
-            test_join,
-            test_join_ex,
-            test_substring_between,
+TEST_SUITE(__FILE__) {
+    const unit_test tests[] = {
+            TEST_UNIT_REPR(to_short_version),
+            TEST_UNIT_REPR(tolower_s),
+            TEST_UNIT_REPR(isdigit_s),
+            TEST_UNIT_REPR(strdup_array_and_strcmp_array),
+            TEST_UNIT_REPR(strchrdel),
+            TEST_UNIT_REPR(strdeldup),
+            TEST_UNIT_REPR(lstrip),
+            TEST_UNIT_REPR(strip),
+            TEST_UNIT_REPR(num_chars),
+            TEST_UNIT_REPR(startswith),
+            TEST_UNIT_REPR(endswith),
+            TEST_UNIT_REPR(split),
+            TEST_UNIT_REPR(join),
+            TEST_UNIT_REPR(join_ex),
+            TEST_UNIT_REPR(substring_between),
     };
-    STASIS_TEST_RUN(tests);
-    STASIS_TEST_END_MAIN();
+    TEST_SUITE_RUN(tests);
+    TEST_SUITE_RETURN
 }

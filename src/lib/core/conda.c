@@ -884,8 +884,16 @@ int conda_capable(struct CondaCapabilities *ccap, const char *root) {
         }
 
         cc->prefix = root;
+        if (cc->conda_version) {
+            guard_free(cc->conda_version);
+        }
         cc->conda_version = strdup(conda_version);
+
+        if (cc->mamba_version) {
+            guard_free(cc->mamba_version);
+        }
         cc->mamba_version = strdup(mamba_version);
+
         if (version_compare(GT | EQ, cc->conda_version, "25.3.0")) {
             cc->require_explicit_export_format = true;
             cc->require_boa = false;

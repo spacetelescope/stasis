@@ -4,16 +4,20 @@ source $here/setup.sh
 
 TEST_NAME=generic
 PYTHON_VERSIONS=(
-    3.12
+    3.13
 )
 
 setup_workspace "$TEST_NAME"
-run_command install_stasis
+if ! run_command install_stasis; then
+    exit 1
+fi
 for py_version in "${PYTHON_VERSIONS[@]}"; do
-    run_command run_stasis --python "$py_version" \
+    if ! run_command run_stasis --python "$py_version" \
         --no-docker \
         --no-artifactory \
-        "$TEST_DATA"/"$TEST_NAME".ini
+        "$TEST_DATA"/"$TEST_NAME".ini; then
+        exit 1
+    fi
 done
 
 check_output_add "(null)"

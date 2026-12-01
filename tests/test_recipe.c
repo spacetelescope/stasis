@@ -21,7 +21,7 @@ static void make_local_recipe(const char *localdir) {
     }
 }
 
-void test_recipe_clone() {
+TEST_UNIT(recipe_clone) {
     struct testcase {
         char *recipe_dir;
         char *url;
@@ -72,30 +72,28 @@ void test_recipe_clone() {
         // Clone the repository
         result = recipe_clone(test->recipe_dir, test->url, test->gitref, &result_path);
         // Ensure git didn't return an error
-        STASIS_ASSERT(result == test->expect_return, "failed while cloning recipe");
+        TEST_ASSERT(result == test->expect_return, "failed while cloning recipe");
         // Ensure a path to the repository was returned in the result argument
-        STASIS_ASSERT(result_path != NULL, "result path should not be NULL");
+        TEST_ASSERT(result_path != NULL, "result path should not be NULL");
         // Verify the repository was detected as the correct recipe type
-        STASIS_ASSERT(recipe_get_style(result_path) == test->expect_type, "repository detected as the wrong type");
+        TEST_ASSERT(recipe_get_style(result_path) == test->expect_type, "repository detected as the wrong type");
 
         if (test->expect_return == 0) {
             // Verify the result path exists
-            STASIS_ASSERT(result_path && access(result_path, F_OK) == 0, "result path should be a valid directory");
+            TEST_ASSERT(result_path && access(result_path, F_OK) == 0, "result path should be a valid directory");
         } else {
             // Verify the result path does not exist
-            STASIS_ASSERT(result_path && access(result_path, F_OK) != 0, "result path should not exist");
+            TEST_ASSERT(result_path && access(result_path, F_OK) != 0, "result path should not exist");
         }
         guard_free(result_path);
     }
-
+    TEST_RETURN
 }
 
-int main(int argc, char *argv[]) {
-    STASIS_TEST_BEGIN_MAIN();
-    STASIS_TEST_FUNC *tests[] = {
-        test_recipe_clone,
+TEST_SUITE(__FILE__) {
+    const unit_test tests[] = {
+        TEST_UNIT_REPR(recipe_clone),
     };
-    STASIS_TEST_RUN(tests);
-    popd();
-    STASIS_TEST_END_MAIN();
+    TEST_SUITE_RUN(tests);
+    TEST_SUITE_RETURN
 }

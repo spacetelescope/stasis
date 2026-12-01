@@ -8,51 +8,6 @@ int conda_is_installed = 0;
 struct Delivery ctx;
 static const char *testpkg_filename = "testpkg/dist/testpkg-1.0.0-py3-none-any.whl";
 
-
-static void test_wheel_package() {
-    const char *filename = testpkg_filename;
-    struct Wheel *wheel = NULL;
-    int state = wheel_package(&wheel, filename);
-    STASIS_ASSERT(state != WHEEL_PACKAGE_E_ALLOC, "Cannot fail to allocate memory for package structure");
-    STASIS_ASSERT(state != WHEEL_PACKAGE_E_GET, "Cannot fail to parse wheel");
-    STASIS_ASSERT(state != WHEEL_PACKAGE_E_GET_METADATA, "Cannot fail to read wheel metadata");
-    STASIS_ASSERT(state != WHEEL_PACKAGE_E_GET_RECORDS, "Cannot fail reading wheel path records");
-    STASIS_ASSERT(state != WHEEL_PACKAGE_E_GET_ENTRY_POINT, "Cannot fail reading wheel entry points");
-    STASIS_ASSERT(state == WHEEL_PACKAGE_E_SUCCESS, "Wheel file should be usable");
-    STASIS_ASSERT(wheel != NULL, "wheel cannot be NULL");
-    STASIS_ASSERT(wheel != NULL, "wheel_package failed to initialize wheel struct");
-    STASIS_ASSERT(wheel->record != NULL, "Record cannot be NULL");
-    STASIS_ASSERT(wheel->num_record > 0, "Record count cannot be zero");
-    STASIS_ASSERT(wheel->tag != NULL, "Package tag list cannot be NULL");
-    STASIS_ASSERT(wheel->generator != NULL, "Generator field cannot be NULL");
-    STASIS_ASSERT(wheel->top_level != NULL, "Top level directory name cannot be NULL");
-    STASIS_ASSERT(wheel->wheel_version != NULL, "Wheel version cannot be NULL");
-    STASIS_ASSERT(wheel->metadata != NULL, "Metadata cannot be NULL");
-    STASIS_ASSERT(wheel->metadata->name != NULL, "Metadata::name cannot be NULL");
-    STASIS_ASSERT(wheel->metadata->version != NULL, "Metadata::version cannot be NULL");
-    STASIS_ASSERT(wheel->metadata->metadata_version != NULL, "Metadata::version (of metadata) cannot be NULL");
-
-    // Implied test against key/id getters. If wheel_show_info segfaults, that functionality is broken.
-    struct WheelDisplay si_opt;
-    memset(&si_opt, true, sizeof(si_opt));
-    STASIS_ASSERT(wheel_show_info(wheel, si_opt) == 0, "wheel_show_info should never fail. Enum(s) might be out of sync with META_*_KEYS array(s)");
-
-    // Get data from DIST
-    const struct WheelValue dist_version = wheel_get_value_by_name(wheel, WHEEL_FROM_DIST, "Wheel-Version");
-    STASIS_ASSERT(dist_version.type == WHEELVAL_STR, "Wheel dist version value must be a string");
-    STASIS_ASSERT_FATAL(dist_version.data != NULL, "Wheel dist version value must not be NULL");
-    STASIS_ASSERT(dist_version.count != 0, "Wheel value must be populated");
-
-    // Get data from METADATA
-    const struct WheelValue meta_name = wheel_get_value_by_name(wheel, WHEEL_FROM_METADATA, "Metadata-Version");
-    STASIS_ASSERT(meta_name.type == WHEELVAL_STR, "Wheel metadata version value must be a string");
-    STASIS_ASSERT_FATAL(meta_name.data != NULL, "Wheel metadata version value must not be NULL");
-    STASIS_ASSERT(meta_name.count != 0, "Wheel metadata version value must be populated");
-
-    wheel_package_free(&wheel);
-    STASIS_ASSERT(wheel == NULL, "wheel struct should be NULL after free");
-}
-
 static void mock_python_package() {
     const char *pyproject_toml_data = "[build-system]\n"
         "requires = [\"setuptools >= 77.0.3\"]\n"
@@ -104,10 +59,64 @@ static void mock_python_package() {
     }
 }
 
-int main(int argc, char *argv[]) {
-    STASIS_TEST_BEGIN_MAIN();
-    STASIS_TEST_FUNC *tests[] = {
-        test_wheel_package,
+TEST_UNIT(wheel_package) {
+    mock_python_package();
+
+    const char *filename = testpkg_filename;
+    struct Wheel *wheel = NULL;
+    int state = wheel_package(&wheel, filename);
+    if (!wheel) {
+        TEST_THROW_ERROR("wheel is NULL");
+    }
+    TEST_ASSERT(state != WHEEL_PACKAGE_E_ALLOC, "Cannot fail to allocate memory for package structure");
+    TEST_ASSERT(state != WHEEL_PACKAGE_E_GET, "Cannot fail to parse wheel");
+    TEST_ASSERT(state != WHEEL_PACKAGE_E_GET_METADATA, "Cannot fail to read wheel metadata");
+    TEST_ASSERT(state != WHEEL_PACKAGE_E_GET_RECORDS, "Cannot fail reading wheel path records");
+    TEST_ASSERT(state != WHEEL_PACKAGE_E_GET_ENTRY_POINT, "Cannot fail reading wheel entry points");
+    TEST_ASSERT(state == WHEEL_PACKAGE_E_SUCCESS, "Wheel file should be usable");
+    TEST_ASSERT(wheel != NULL, "wheel cannot be NULL");
+    TEST_ASSERT(wheel != NULL, "wheel_package failed to initialize wheel struct");
+    TEST_ASSERT(wheel->record != NULL, "Record cannot be NULL");
+    TEST_ASSERT(wheel->num_record > 0, "Record count cannot be zero");
+    TEST_ASSERT(wheel->tag != NULL, "Package tag list cannot be NULL");
+    TEST_ASSERT(wheel->generator != NULL, "Generator field cannot be NULL");
+    TEST_ASSERT(wheel->top_level != NULL, "Top level directory name cannot be NULL");
+    TEST_ASSERT(wheel->wheel_version != NULL, "Wheel version cannot be NULL");
+    TEST_ASSERT(wheel->metadata != NULL, "Metadata cannot be NULL");
+    TEST_ASSERT(wheel->metadata->name != NULL, "Metadata::name cannot be NULL");
+    TEST_ASSERT(wheel->metadata->version != NULL, "Metadata::version cannot be NULL");
+    TEST_ASSERT(wheel->metadata->metadata_version != NULL, "Metadata::version (of metadata) cannot be NULL");
+
+    // Implied test against key/id getters. If wheel_show_info segfaults, that functionality is broken.
+    struct WheelDisplay si_opt;
+    memset(&si_opt, true, sizeof(si_opt));
+    TEST_ASSERT(wheel_show_info(wheel, si_opt) == 0, "wheel_show_info should never fail. Enum(s) might be out of sync with META_*_KEYS array(s)");
+
+    // Get data from DIST
+    const struct WheelValue dist_version = wheel_get_value_by_name(wheel, WHEEL_FROM_DIST, "Wheel-Version");
+    TEST_ASSERT(dist_version.type == WHEELVAL_STR, "Wheel dist version value must be a string");
+    if (!dist_version.data) {
+        TEST_THROW_ERROR("Wheel dist version value must not be NULL");
+    }
+    TEST_ASSERT(dist_version.count != 0, "Wheel value must be populated");
+
+    // Get data from METADATA
+    const struct WheelValue meta_name = wheel_get_value_by_name(wheel, WHEEL_FROM_METADATA, "Metadata-Version");
+    TEST_ASSERT(meta_name.type == WHEELVAL_STR, "Wheel metadata version value must be a string");
+    if (!meta_name.data) {
+        TEST_THROW_ERROR("Wheel metadata version value must not be NULL");
+    }
+    TEST_ASSERT(meta_name.count != 0, "Wheel metadata version value must be populated");
+
+    wheel_package_free(&wheel);
+    TEST_ASSERT(wheel == NULL, "wheel struct should be NULL after free");
+    TEST_RETURN
+}
+
+
+TEST_SUITE(__FILE__) {
+    const unit_test tests[] = {
+        TEST_UNIT_REPR(wheel_package),
     };
 
     const char *mockinidata = "[meta]\n"
@@ -118,10 +127,10 @@ int main(int argc, char *argv[]) {
                               "python = 3.12\n"
                               "[conda]\n"
                               "installer_name = Miniforge3\n"
-                              "installer_version = 26.3.2-3\n"
+                              "installer_version = 26.9.4-2\n"
                               "installer_platform = {{env:STASIS_CONDA_PLATFORM}}\n"
                               "installer_arch = {{env:STASIS_CONDA_ARCH}}\n"
-                              "installer_baseurl = https://github.com/conda-forge/miniforge/releases/download/26.3.2-3\n";
+                              "installer_baseurl = https://github.com/conda-forge/miniforge/releases/download/26.9.4-2\n";
     stasis_testing_write_ascii("mock.ini", mockinidata);
     struct INIFILE *ini = ini_open("mock.ini");
     ctx._stasis_ini_fp.delivery = ini;
@@ -129,7 +138,12 @@ int main(int argc, char *argv[]) {
 
     const char *sysconfdir = getenv("STASIS_SYSCONFDIR");
     globals.sysconfdir = strdup(sysconfdir ? sysconfdir : STASIS_SYSCONFDIR);
-    ctx.storage.root = strdup(TEST_WORKSPACE_DIR);
+
+    char stasis_root[PATH_MAX];
+    getcwd(stasis_root, sizeof(stasis_root));
+    snprintf(stasis_root + strlen(stasis_root), sizeof(stasis_root) - strlen(stasis_root), "/stasis");
+
+    ctx.storage.root = strdup(stasis_root);
     char *cfgfile = join((char *[]) {globals.sysconfdir, "stasis.ini", NULL}, "/");
     if (!cfgfile) {
         SYSERROR("unable to create path to global config");
@@ -183,13 +197,10 @@ int main(int argc, char *argv[]) {
         exit(1);
     }
 
-    mock_python_package();
-
-    STASIS_TEST_RUN(tests);
+    TEST_SUITE_RUN(tests);
 
     delivery_free(&ctx);
     globals_free();
 
-    STASIS_TEST_END_MAIN();
-
+    TEST_SUITE_RETURN
 }

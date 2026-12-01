@@ -88,9 +88,14 @@ jobs:
         PKG_CONFIG_PATH: /opt/homebrew/lib/pkgconfig:/usr/lib/x86_64-linux-gnu/pkgconfig
       run: cmake --build ${{ steps.strings.outputs.build-output-dir }} --config ${{ matrix.build_type }}
 
+    - name: Test (Symbols)
+      run: |
+        tests/bin/show_untested_symbols.sh
+
     - name: Test (Unit)
       working-directory: ${{ steps.strings.outputs.build-output-dir }}
       run: |
+        export TEST_DATA="$(pwd)/tests/data"
         export ASAN_OPTIONS="verify_asan_link_order=0 strict_string_checks=1 detect_stack_use_after_return=1"
         if [[ "$RUNNER_OS" == "macOS" ]]; then
             ASAN_OPTIONS="$ASAN_OPTIONS detect_leaks=0"
