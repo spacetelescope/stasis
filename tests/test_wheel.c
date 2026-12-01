@@ -127,10 +127,10 @@ TEST_SUITE(__FILE__) {
                               "python = 3.12\n"
                               "[conda]\n"
                               "installer_name = Miniforge3\n"
-                              "installer_version = 26.3.2-3\n"
+                              "installer_version = 26.9.4-2\n"
                               "installer_platform = {{env:STASIS_CONDA_PLATFORM}}\n"
                               "installer_arch = {{env:STASIS_CONDA_ARCH}}\n"
-                              "installer_baseurl = https://github.com/conda-forge/miniforge/releases/download/26.3.2-3\n";
+                              "installer_baseurl = https://github.com/conda-forge/miniforge/releases/download/26.9.4-2\n";
     stasis_testing_write_ascii("mock.ini", mockinidata);
     struct INIFILE *ini = ini_open("mock.ini");
     ctx._stasis_ini_fp.delivery = ini;

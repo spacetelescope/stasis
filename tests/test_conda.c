@@ -242,7 +242,7 @@ TEST_SUITE(__FILE__) {
     setenv("TMPDIR", tempdir, 1);
     snprintf(conda_prefix, strlen(tempdir) + strlen("conda") + 2, "%s/conda", tempdir);
 
-    const char *installer_version = "26.3.2-2";
+    const char *installer_version = "26.9.4-2";
     const char *mockinidata = "[meta]\n"
                               "name = mock\n"
                               "version = 1.0.0\n"
